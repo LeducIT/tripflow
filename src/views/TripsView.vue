@@ -10,10 +10,10 @@ const router = useRouter()
 const { trips, tripEndDates, loading, error, pastTrips, upcomingTrips, fetchTrips, createTrip } = useTrips()
 
 // New trip form state
-const showNewTripForm = ref(false)
 const newTripTitle = ref('')
 const isSaving = ref(false)
 const formError = ref('')
+const modalRef = ref<HTMLDialogElement | null>(null)
 
 // Format date for display respecting current locale
 const formatTripDate = (dateStr: string) => {
@@ -32,6 +32,25 @@ const getTripDateClass = (trip: any) => {
   return dateStr ? getDateClass(dateStr) : ''
 }
 
+// Open create trip modal
+const openCreateTripModal = () => {
+  // Reset the form first
+  newTripTitle.value = ''
+  formError.value = ''
+  
+  // Show the modal using the ref
+  if (modalRef.value) {
+    modalRef.value.showModal()
+  }
+}
+
+// Close create trip modal
+const closeModal = () => {
+  if (modalRef.value) {
+    modalRef.value.close()
+  }
+}
+
 // Create a new trip
 const handleCreateTrip = async () => {
   formError.value = ''
@@ -48,7 +67,9 @@ const handleCreateTrip = async () => {
     if (trip) {
       // Reset form
       newTripTitle.value = ''
-      showNewTripForm.value = false
+      
+      // Close the modal
+      closeModal()
 
       // Navigate to the new trip
       router.push(`/trip/${trip.id}`)
@@ -84,39 +105,10 @@ watch(locale, () => {
     <!-- Action bar -->
     <div class="flex justify-between items-center mb-6">
       <div>
-        <button v-if="!showNewTripForm" class="btn btn-primary" @click="showNewTripForm = true">
+        <button class="btn btn-primary" @click="openCreateTripModal">
           {{ t('trips.createTrip') }}
         </button>
       </div>
-    </div>
-
-    <!-- New Trip Form -->
-    <div v-if="showNewTripForm" class="bg-base-200 p-6 rounded-lg mb-6 shadow-sm">
-      <h2 class="text-xl font-semibold mb-4">{{ t('trips.createTrip') }}</h2>
-
-      <form @submit.prevent="handleCreateTrip" class="space-y-4">
-        <div class="form-control">
-          <label class="label">
-            <span class="label-text">{{ t('trips.tripTitle') }}</span>
-          </label>
-          <input v-model="newTripTitle" type="text" class="input input-bordered w-full"
-            :placeholder="t('trips.tripTitle')" />
-        </div>
-
-        <div v-if="formError" class="text-error text-sm mt-2">
-          {{ formError }}
-        </div>
-
-        <div class="flex justify-end gap-2 mt-4">
-          <button type="button" class="btn btn-ghost" @click="showNewTripForm = false">
-            {{ t('common.cancel') }}
-          </button>
-          <button type="submit" class="btn btn-primary" :disabled="isSaving">
-            <span v-if="isSaving" class="loading loading-spinner loading-xs"></span>
-            {{ t('common.save') }}
-          </button>
-        </div>
-      </form>
     </div>
 
     <!-- Loading state -->
@@ -177,5 +169,38 @@ watch(locale, () => {
         </div>
       </div>
     </div>
+
+    <!-- Create Trip Modal -->
+    <dialog ref="modalRef" class="modal">
+      <div class="modal-box">
+        <h3 class="text-xl font-semibold mb-4">{{ t('trips.createTrip') }}</h3>
+        
+        <form @submit.prevent="handleCreateTrip" class="space-y-4">
+          <div class="form-control">
+            <input v-model="newTripTitle" type="text" class="input input-bordered w-full"
+              :placeholder="t('trips.tripTitle')" autofocus />
+          </div>
+
+          <div v-if="formError" class="text-error text-sm mt-2">
+            {{ formError }}
+          </div>
+
+          <div class="modal-action">
+            <button type="button" class="btn btn-ghost" @click="closeModal">
+              {{ t('common.cancel') }}
+            </button>
+            <button type="submit" class="btn btn-primary" :disabled="isSaving">
+              <span v-if="isSaving" class="loading loading-spinner loading-xs"></span>
+              {{ t('common.save') }}
+            </button>
+          </div>
+        </form>
+      </div>
+      
+      <!-- Backdrop that closes the modal when clicked -->
+      <form method="dialog" class="modal-backdrop">
+        <button>close</button>
+      </form>
+    </dialog>
   </div>
 </template>
