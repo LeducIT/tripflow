@@ -1,0 +1,56 @@
+{
+  "common": {
+    "appName": "TripFlow",
+    "loading": "Chargement...",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "delete": "Supprimer",
+    "edit": "Modifier",
+    "back": "Retour",
+    "confirm": "Confirmer",
+    "language": "Langue",
+    "theme": "Thème",
+    "darkMode": "Mode Sombre",
+    "lightMode": "Mode Clair",
+    "error": "Erreur",
+    "success": "Succès"
+  },
+  "auth": {
+    "signIn": "Se connecter",
+    "signInWithGoogle": "Se connecter avec Google",
+    "signOut": "Se déconnecter",
+    "pleaseSignIn": "Veuillez vous connecter pour continuer"
+  },
+  "trips": {
+    "myTrips": "Mes Trajets",
+    "createTrip": "Créer un Nouveau Trajet",
+    "noTrips": "Aucun trajet trouvé. Créez votre premier trajet !",
+    "tripTitle": "Titre du trajet",
+    "tripDate": "Date du trajet",
+    "deleteTrip": "Supprimer le trajet",
+    "deleteTripConfirm": "Êtes-vous sûr de vouloir supprimer ce trajet ? Cette action ne peut pas être annulée.",
+    "backToTrips": "Retour aux trajets"
+  },
+  "tripDetail": {
+    "tripDetails": "Détails du trajet",
+    "events": "Événements",
+    "addEvent": "Ajouter un événement",
+    "eventName": "Nom de l'événement",
+    "eventDuration": "Durée (minutes)",
+    "noEvents": "Aucun événement ajouté pour le moment",
+    "departure": "Départ",
+    "departureTime": "Heure de départ",
+    "destination": "Destination",
+    "destinationTime": "Heure d'arrivée",
+    "reorderEvents": "Glissez les événements pour les réorganiser"
+  },
+  "notifications": {
+    "saved": "Enregistré",
+    "tripCreated": "Trajet créé avec succès",
+    "tripUpdated": "Trajet mis à jour avec succès",
+    "tripDeleted": "Trajet supprimé avec succès",
+    "eventAdded": "Événement ajouté avec succès",
+    "eventUpdated": "Événement mis à jour avec succès",
+    "eventDeleted": "Événement supprimé avec succès"
+  }
+}
