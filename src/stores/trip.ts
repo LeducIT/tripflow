@@ -51,9 +51,9 @@ export function useTrip() {
     }
   }
 
-  // Update trip with auto-save
-  async function updateTrip(updates: Partial<TripUpdate>) {
-    if (!trip.value || !user.value) return false;
+  // Update a trip with auto-save
+  async function updateTrip(tripId: string, updates: TripUpdate) {
+    if (!user.value || !trip.value) return false;
 
     // Ensure user owns this trip
     if (trip.value.user_id !== user.value.id) {
@@ -61,13 +61,16 @@ export function useTrip() {
       return false;
     }
 
+    // Apply updates to local state immediately
+    trip.value = {
+      ...trip.value,
+      ...updates
+    };
+
     // Clear previous timer if it exists
     if (saveTimer) {
       clearTimeout(saveTimer);
     }
-
-    // Apply updates to local state immediately for UI responsiveness
-    trip.value = { ...trip.value, ...updates };
 
     // Show saving status
     saveStatus.value = 'saving';
@@ -77,17 +80,13 @@ export function useTrip() {
       saving.value = true;
 
       try {
-        const { data, error: err } = await supabase
+        const { error: err } = await supabase
           .from('trips')
           .update(updates)
-          .eq('id', trip.value!.id)
-          .select()
-          .single();
+          .eq('id', tripId);
 
         if (err) throw err;
 
-        // Update local state with server response
-        trip.value = data;
         saveStatus.value = 'saved';
 
         // Reset save status after a delay

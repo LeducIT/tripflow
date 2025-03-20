@@ -12,7 +12,6 @@ const { trips, loading, error, pastTrips, upcomingTrips, fetchTrips, createTrip 
 // New trip form state
 const showNewTripForm = ref(false)
 const newTripTitle = ref('')
-const newTripDate = ref('')
 const isSaving = ref(false)
 const formError = ref('')
 
@@ -30,19 +29,13 @@ const handleCreateTrip = async () => {
     return
   }
 
-  if (!newTripDate.value) {
-    formError.value = t('validation.dateRequired')
-    return
-  }
-
   isSaving.value = true
 
   try {
-    const trip = await createTrip(newTripTitle.value, newTripDate.value)
+    const trip = await createTrip(newTripTitle.value)
     if (trip) {
       // Reset form
       newTripTitle.value = ''
-      newTripDate.value = ''
       showNewTripForm.value = false
 
       // Navigate to the new trip
@@ -98,13 +91,6 @@ watch(locale, () => {
             :placeholder="t('trips.tripTitle')" />
         </div>
 
-        <div class="form-control">
-          <label class="label">
-            <span class="label-text">{{ t('trips.tripDate') }}</span>
-          </label>
-          <input v-model="newTripDate" type="date" class="input input-bordered w-full" />
-        </div>
-
         <div v-if="formError" class="text-error text-sm mt-2">
           {{ formError }}
         </div>
@@ -127,26 +113,38 @@ watch(locale, () => {
     </div>
 
     <!-- Error state -->
-    <div v-else-if="error" class="bg-error/10 p-4 rounded-lg text-error">
-      {{ t('errors.fetchTrips') }}
+    <div v-else-if="error" class="alert alert-error mb-6">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+      </svg>
+      <div>
+        <h3 class="font-bold">{{ t('errors.title') }}</h3>
+        <div class="text-sm">{{ t('errors.fetchTrips') }}</div>
+      </div>
     </div>
 
     <!-- Empty state -->
-    <div v-else-if="!loading && !trips.length" class="bg-base-200 p-8 rounded-lg text-center">
-      <p class="mb-4">{{ t('trips.noTrips') }}</p>
+    <div v-else-if="!trips.length" class="alert alert-info mb-6">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="stroke-current shrink-0 w-6 h-6">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <span>{{ t('trips.noTrips') }}</span>
     </div>
 
-    <!-- Trips list -->
+    <!-- Trips lists -->
     <div v-else>
       <!-- Upcoming trips -->
-      <div v-if="upcomingTrips.length" class="mb-8">
-        <h2 class="text-xl font-semibold mb-4 text-primary">{{ t('trips.upcoming') }}</h2>
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div v-if="upcomingTrips.length" class="mb-10">
+        <h2 class="text-xl font-bold mb-4 text-primary">{{ t('trips.upcomingTrips') }}</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div v-for="trip in upcomingTrips" :key="trip.id"
-            class="card bg-base-200 shadow hover:shadow-md transition-shadow cursor-pointer" @click="goToTrip(trip.id)">
+            class="card bg-base-100 shadow-md hover:shadow-lg transition-shadow cursor-pointer"
+            @click="goToTrip(trip.id)">
             <div class="card-body">
               <h3 class="card-title">{{ trip.title }}</h3>
-              <p :class="getDateClass(trip.date)">{{ formatTripDate(trip.date) }}</p>
+              <p v-if="trip.date" :class="getDateClass(trip.date)">{{ formatTripDate(trip.date) }}</p>
             </div>
           </div>
         </div>
@@ -154,14 +152,14 @@ watch(locale, () => {
 
       <!-- Past trips -->
       <div v-if="pastTrips.length">
-        <h2 class="text-xl font-semibold mb-4 text-base-content/70">{{ t('trips.past') }}</h2>
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <h2 class="text-xl font-bold mb-4 text-base-content/70">{{ t('trips.pastTrips') }}</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div v-for="trip in pastTrips" :key="trip.id"
-            class="card bg-base-300/50 shadow hover:shadow-md transition-shadow cursor-pointer opacity-80"
+            class="card bg-base-100 shadow-sm hover:shadow-md transition-shadow cursor-pointer opacity-80"
             @click="goToTrip(trip.id)">
             <div class="card-body">
               <h3 class="card-title">{{ trip.title }}</h3>
-              <p :class="getDateClass(trip.date)">{{ formatTripDate(trip.date) }}</p>
+              <p v-if="trip.date" :class="getDateClass(trip.date)">{{ formatTripDate(trip.date) }}</p>
             </div>
           </div>
         </div>

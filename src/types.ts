@@ -3,11 +3,11 @@ export interface Trip {
   id: string
   user_id: string
   title: string
-  date: string
+  date?: string  // Now optional since we derive from end event
   created_at: string
 }
 
-export type TripUpdate = Pick<Trip, 'title' | 'date'>
+export type TripUpdate = Partial<Pick<Trip, 'title'>>
 
 export enum EventType {
   START = 'start',
@@ -20,8 +20,8 @@ export interface TripEvent {
   trip_id: string
   title: string
   type: EventType
-  start_time?: string // ISO string with time
-  duration_minutes?: number
+  start_time?: string // ISO string with time - important for end events
+  duration_minutes?: number // Optional for end events
   position: number
   created_at: string
 }

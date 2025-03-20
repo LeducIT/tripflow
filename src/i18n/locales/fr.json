@@ -7,6 +7,7 @@
     "delete": "Supprimer",
     "edit": "Modifier",
     "back": "Retour",
+    "add": "Ajouter",
     "confirm": "Confirmer",
     "language": "Langue",
     "theme": "Thème",
@@ -30,8 +31,8 @@
     "deleteTrip": "Supprimer le trajet",
     "deleteTripConfirm": "Êtes-vous sûr de vouloir supprimer ce trajet ? Cette action ne peut pas être annulée.",
     "backToTrips": "Retour aux trajets",
-    "upcoming": "Trajets à venir",
-    "past": "Trajets passés",
+    "upcomingTrips": "Trajets à venir",
+    "pastTrips": "Trajets passés",
     "tripNotFound": "Trajet introuvable ou vous n'avez pas la permission de le voir."
   },
   "tripDetail": {
@@ -45,9 +46,10 @@
     "eventDescription": "Description",
     "eventDescriptionPlaceholder": "Entrez une description (facultatif)",
     "eventDuration": "Durée (minutes)",
+    "durationMinutes": "minutes",
     "noEvents": "Aucun événement ajouté pour le moment",
     "noRegularEvents": "Aucun événement régulier ajouté pour le moment",
-    "totalDuration": "Durée totale",
+    "totalDuration": "Durée totale: {duration}",
     "departure": "Départ",
     "departureTime": "Heure de départ",
     "destination": "Destination",
@@ -55,7 +57,8 @@
     "deleteEvent": "Supprimer l'événement",
     "deleteEventConfirm": "Êtes-vous sûr de vouloir supprimer cet événement ? Cette action ne peut pas être annulée.",
     "reorderEvents": "Glissez les événements pour les réorganiser",
-    "dragging": "Réorganisation des événements..."
+    "dragging": "Réorganisation des événements...",
+    "dateFromEndEvent": "Date basée sur la fin du trajet"
   },
   "validation": {
     "titleRequired": "Le titre du trajet est requis",
@@ -65,6 +68,7 @@
     "durationPositive": "La durée doit être un nombre positif"
   },
   "errors": {
+    "title": "Erreur",
     "fetchTrips": "Échec du chargement des trajets. Veuillez réessayer.",
     "fetchTrip": "Échec du chargement des détails du trajet. Veuillez réessayer.",
     "createTrip": "Échec de la création du trajet. Veuillez réessayer.",
@@ -73,7 +77,8 @@
     "fetchEvents": "Échec du chargement des événements. Veuillez réessayer.",
     "createEvent": "Échec de la création de l'événement. Veuillez réessayer.",
     "updateEvent": "Échec de la mise à jour de l'événement. Veuillez réessayer.",
-    "deleteEvent": "Échec de la suppression de l'événement. Veuillez réessayer."
+    "deleteEvent": "Échec de la suppression de l'événement. Veuillez réessayer.",
+    "tripNotFound": "Trajet introuvable"
   },
   "notifications": {
     "saved": "Enregistré",

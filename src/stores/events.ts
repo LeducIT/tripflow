@@ -3,7 +3,6 @@ import supabase from '../supabase'
 import { EventType } from '../types'
 import type { TripEvent, TripEventCreate, TripEventUpdate } from '../types'
 import { useAuth } from './auth'
-import { useTrip } from './trip'
 
 // State
 const events = ref<TripEvent[]>([])
@@ -15,22 +14,21 @@ const saveStatus = ref<'saved' | 'saving' | 'error' | null>(null)
 // Events store
 export function useEvents() {
   const { user } = useAuth()
-  const { trip } = useTrip()
 
   // Auto-save debounce timer
   let saveTimer: ReturnType<typeof setTimeout> | null = null
 
   // Computed events by type
   const startEvent = computed(() =>
-    events.value.find(event => event.type === 'start')
+    events.value.find(event => event.type === EventType.START)
   )
 
   const endEvent = computed(() =>
-    events.value.find(event => event.type === 'end')
+    events.value.find(event => event.type === EventType.END)
   )
 
   const regularEvents = computed(() =>
-    events.value.filter(event => event.type === 'regular')
+    events.value.filter(event => event.type === EventType.REGULAR)
       .sort((a, b) => a.position - b.position)
   )
 
@@ -43,17 +41,24 @@ export function useEvents() {
   async function fetchEvents(tripId: string) {
     if (!user.value) return
 
+    console.log('Starting fetchEvents for tripId:', tripId)
     loading.value = true
     error.value = null
 
     try {
+      console.log('Querying Supabase for events')
       const { data, error: err } = await supabase
         .from('events')
         .select('*')
         .eq('trip_id', tripId)
         .order('order_index', { ascending: true })
 
-      if (err) throw err
+      if (err) {
+        console.error('Supabase query error:', err)
+        throw err
+      }
+
+      console.log('Events data received:', data)
 
       // Transform data to match our TripEvent type
       const transformedData: TripEvent[] = data.map(item => {
@@ -74,15 +79,33 @@ export function useEvents() {
         };
       });
 
+      console.log('Transformed data:', transformedData)
       events.value = transformedData || []
 
-      // If no start or end events, create them
-      if (!startEvent.value) {
+      // Check for existing start and end events
+      const hasStartEvent = events.value.some(event => event.type === EventType.START);
+      const hasEndEvent = events.value.some(event => event.type === EventType.END);
+
+      console.log('Has start event:', hasStartEvent)
+      console.log('Has end event:', hasEndEvent)
+
+      // Create default events only if they don't exist
+      if (!hasStartEvent) {
+        console.log('No start event found, creating default start event')
         await createDefaultEvent(tripId, 'start')
+      } else if (startEvent.value && startEvent.value.start_time === null) {
+        // Update existing start event with start_time if it's null
+        console.log('Start event exists but has null start_time, updating it')
+        await updateEventStartTime(startEvent.value.id, 'start');
       }
 
-      if (!endEvent.value) {
+      if (!hasEndEvent) {
+        console.log('No end event found, creating default end event')
         await createDefaultEvent(tripId, 'end')
+      } else if (endEvent.value && endEvent.value.start_time === null) {
+        // Update existing end event with start_time if it's null
+        console.log('End event exists but has null start_time, updating it')
+        await updateEventStartTime(endEvent.value.id, 'end');
       }
 
       return transformedData
@@ -91,17 +114,83 @@ export function useEvents() {
       error.value = err as Error
       return []
     } finally {
+      console.log('Finishing fetchEvents, setting loading to false')
       loading.value = false
+    }
+  }
+
+  // Update start_time for an existing event
+  async function updateEventStartTime(eventId: string, type: 'start' | 'end') {
+    try {
+      // Get current date
+      const now = new Date()
+      const tomorrow = new Date(now)
+      tomorrow.setDate(tomorrow.getDate() + 1)
+
+      // Set default times
+      const startTime = new Date(now)
+      startTime.setHours(10, 0, 0, 0) // 10:00 AM today
+
+      const endTime = new Date(tomorrow)
+      endTime.setHours(15, 0, 0, 0) // 3:00 PM tomorrow
+
+      const start_time = type === 'start' ? startTime.toISOString() : endTime.toISOString()
+
+      console.log(`Updating ${type} event ${eventId} with start_time: ${start_time}`)
+
+      const { data, error: err } = await supabase
+        .from('events')
+        .update({ start_time })
+        .eq('id', eventId)
+        .select()
+        .single()
+
+      if (err) {
+        console.error(`Error updating ${type} event start_time:`, err)
+        throw err
+      }
+
+      console.log(`Updated ${type} event:`, data)
+
+      // Update local state
+      const index = events.value.findIndex(e => e.id === eventId)
+      if (index !== -1) {
+        events.value[index] = {
+          ...events.value[index],
+          start_time
+        }
+      }
+
+      return true
+    } catch (err) {
+      console.error(`Error updating ${type} event start_time:`, err)
+      return false
     }
   }
 
   // Create default start/end events
   async function createDefaultEvent(tripId: string, type: 'start' | 'end') {
-    if (!user.value || !trip.value) return
+    if (!user.value) {
+      console.log('Cannot create default event, missing user')
+      return
+    }
 
+    console.log(`Creating default ${type} event for trip ${tripId}`)
     try {
       const order_index = type === 'start' ? 0 : 999
       const name = type === 'start' ? 'Trip Start' : 'Trip End'
+
+      // Get current date
+      const now = new Date()
+      const tomorrow = new Date(now)
+      tomorrow.setDate(tomorrow.getDate() + 1)
+
+      // Set default times
+      const startTime = new Date(now)
+      startTime.setHours(10, 0, 0, 0) // 10:00 AM today
+
+      const endTime = new Date(tomorrow)
+      endTime.setHours(15, 0, 0, 0) // 3:00 PM tomorrow
 
       // Map our data model to the database schema
       const dbEvent = {
@@ -110,17 +199,23 @@ export function useEvents() {
         duration: 0, // Default duration for start/end events
         order_index,
         is_start: type === 'start',
-        is_end: type === 'end'
+        is_end: type === 'end',
+        start_time: type === 'start' ? startTime.toISOString() : endTime.toISOString()
       }
 
+      console.log('Inserting default event into database:', dbEvent)
       const { data, error: err } = await supabase
         .from('events')
         .insert(dbEvent)
         .select()
         .single()
 
-      if (err) throw err
+      if (err) {
+        console.error('Error creating default event:', err)
+        throw err
+      }
 
+      console.log('Default event created:', data)
       // Transform to our app's model
       const newEvent: TripEvent = {
         id: data.id,
@@ -134,6 +229,7 @@ export function useEvents() {
 
       // Add to local state
       events.value.push(newEvent)
+      console.log('Added new event to local state. Total events:', events.value.length)
 
       return newEvent
     } catch (err) {
@@ -144,7 +240,7 @@ export function useEvents() {
 
   // Create a new event
   async function createEvent(eventData: Omit<TripEventCreate, 'position'>) {
-    if (!user.value || !trip.value) return null
+    if (!user.value) return null
 
     try {
       // Determine position (after last regular event)
@@ -195,7 +291,7 @@ export function useEvents() {
 
   // Update an event with auto-save
   async function updateEvent(eventId: string, updates: TripEventUpdate) {
-    if (!user.value || !trip.value) return false
+    if (!user.value) return false
 
     const eventIndex = events.value.findIndex(e => e.id === eventId)
     if (eventIndex === -1) return false
@@ -279,13 +375,13 @@ export function useEvents() {
 
   // Delete an event
   async function deleteEvent(eventId: string) {
-    if (!user.value || !trip.value) return false
+    if (!user.value) return false
 
     const event = events.value.find(e => e.id === eventId)
     if (!event) return false
 
     // Don't allow deleting start or end events
-    if (event.type === 'start' || event.type === 'end') {
+    if (event.type === EventType.START || event.type === EventType.END) {
       return false
     }
 
@@ -326,7 +422,7 @@ export function useEvents() {
 
   // Reorder events by updating positions
   async function reorderEvents(orderedIds: string[]) {
-    if (!user.value || !trip.value) return false
+    if (!user.value) return false
 
     try {
       // Create a map of event ID to new position

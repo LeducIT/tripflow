@@ -1,7 +1,8 @@
 import { ref, computed } from 'vue'
 import supabase from '../supabase'
-import type { Trip, TripInsert } from '../types'
+import type { Trip } from '../types'
 import { useAuth } from './auth'
+import { addDays } from 'date-fns'
 
 // State
 const trips = ref<Trip[]>([])
@@ -13,8 +14,21 @@ export function useTrips() {
   const { user } = useAuth()
 
   // Computed values
-  const pastTrips = computed(() => trips.value.filter(trip => new Date(trip.date) < new Date()))
-  const upcomingTrips = computed(() => trips.value.filter(trip => new Date(trip.date) >= new Date()))
+  const pastTrips = computed(() => {
+    return trips.value.filter(trip => {
+      // For trips without a date, they are considered future trips
+      if (!trip.date) return false;
+      return new Date(trip.date) < new Date();
+    });
+  });
+
+  const upcomingTrips = computed(() => {
+    return trips.value.filter(trip => {
+      // For trips without a date, they are considered future trips
+      if (!trip.date) return true;
+      return new Date(trip.date) >= new Date();
+    });
+  });
 
   // Fetch trips for the current user
   async function fetchTrips() {
@@ -41,32 +55,73 @@ export function useTrips() {
     }
   }
 
-  // Create a new trip
-  async function createTrip(title: string, date: string) {
+  // Create a new trip with start and end events
+  async function createTrip(title: string) {
     if (!user.value) return null
 
     loading.value = true
     error.value = null
 
     try {
-      const newTrip: TripInsert = {
+      // Start a transaction by using a single batch operation
+      // Create trip first
+      const newTrip = {
         user_id: user.value.id,
         title,
-        date,
       }
 
-      const { data, error: err } = await supabase
+      const { data: tripData, error: tripErr } = await supabase
         .from('trips')
         .insert(newTrip)
         .select()
         .single()
 
-      if (err) throw err
+      if (tripErr) throw tripErr
+
+      // Get current date for events
+      const today = new Date()
+      const tomorrow = addDays(today, 1)
+
+      // Default times
+      const startDate = new Date(today);
+      startDate.setHours(10, 0, 0, 0); // 10:00 AM today
+
+      const endDate = new Date(tomorrow);
+      endDate.setHours(15, 0, 0, 0); // 3:00 PM tomorrow
+
+      // Create start event
+      const startEvent = {
+        trip_id: tripData.id,
+        name: 'Trip Start',
+        duration: 0,
+        order_index: 0,
+        is_start: true,
+        is_end: false,
+        start_time: startDate.toISOString()
+      }
+
+      // Create end event
+      const endEvent = {
+        trip_id: tripData.id,
+        name: 'Trip End',
+        duration: 0,
+        order_index: 999,
+        is_start: false,
+        is_end: true,
+        start_time: endDate.toISOString()
+      }
+
+      // Insert both events
+      const { error: eventsErr } = await supabase
+        .from('events')
+        .insert([startEvent, endEvent])
+
+      if (eventsErr) throw eventsErr
 
       // Add to local trips array
-      if (data) {
-        trips.value = [...trips.value, data]
-        return data
+      if (tripData) {
+        trips.value = [...trips.value, tripData]
+        return tripData
       }
 
       return null

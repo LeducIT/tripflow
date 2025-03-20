@@ -89,7 +89,18 @@ const recalculateEventTimes = async () => {
 
 // Load events when component mounts
 onMounted(async () => {
-  await fetchEvents(props.tripId)
+  console.log('EventTimeline mounted, tripId:', props.tripId)
+  console.log('Current events length:', events.value.length)
+
+  // Only fetch events if we don't already have them for this trip
+  if (events.value.length === 0) {
+    console.log('No events found, fetching from API')
+    await fetchEvents(props.tripId)
+  } else {
+    console.log('Events already loaded, skipping fetch')
+  }
+
+  console.log('Recalculating event times')
   await recalculateEventTimes()
 })
 
