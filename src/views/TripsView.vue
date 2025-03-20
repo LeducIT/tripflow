@@ -100,7 +100,7 @@ watch(locale, () => {
 
 <template>
   <div class="container mx-auto px-4 py-8">
-    <h1 class="text-2xl font-bold mb-6">{{ t('trips.myTrips') }}</h1>
+    <!-- Removed the My Trips heading since it's now in the header -->
 
     <!-- Action bar -->
     <div class="flex justify-between items-center mb-6">

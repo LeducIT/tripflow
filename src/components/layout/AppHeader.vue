@@ -1,13 +1,59 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import ThemeToggle from './ThemeToggle.vue'
 import LanguageToggle from './LanguageToggle.vue'
 import { useAuth } from '../../stores/auth'
-import { ref } from 'vue'
+import { useTrip } from '../../stores/trip'
 
 const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const { signOut } = useAuth()
+const { trip, updateTrip, saveStatus, fetchTrip, clearTrip, shouldReloadTrip } = useTrip()
 const isSigningOut = ref(false)
+
+// Track loading state of trip data
+const isTripLoading = ref(false)
+const shouldShowTrip = ref(false)
+
+// Trip title editing state (for trip detail view)
+const isEditing = ref(false)
+const editableTitle = ref('')
+
+// Current route name and page title
+const currentRouteName = computed(() => route.name)
+const tripId = computed(() => route.params.id as string)
+const isOnTripDetailPage = computed(() => currentRouteName.value === 'TripDetail')
+
+// Determine the page title based on the current route
+const pageTitle = computed(() => {
+  if (currentRouteName.value === 'Trips') {
+    return t('trips.myTrips')
+  } else {
+    return t('common.appName')
+  }
+})
+
+// Status display for trip title editing
+const saveStatusText = computed(() => {
+  switch (saveStatus.value) {
+    case 'saving': return t('notifications.saving')
+    case 'saved': return t('notifications.saved')
+    case 'error': return t('notifications.saveError')
+    default: return ''
+  }
+})
+
+const saveStatusClass = computed(() => {
+  switch (saveStatus.value) {
+    case 'saving': return 'text-info'
+    case 'saved': return 'text-success'
+    case 'error': return 'text-error'
+    default: return ''
+  }
+})
 
 // Handle sign out with loading state
 const handleSignOut = async () => {
@@ -20,13 +66,165 @@ const handleSignOut = async () => {
     isSigningOut.value = false
   }
 }
+
+// Trip title editing
+const toggleEdit = () => {
+  if (isEditing.value) {
+    isEditing.value = false
+  } else {
+    editableTitle.value = trip.value?.title || ''
+    isEditing.value = true
+  }
+}
+
+const saveTitle = async () => {
+  if (!trip.value || !editableTitle.value.trim()) return
+
+  // Set editing to false BEFORE updating to ensure smooth transition
+  isEditing.value = false
+
+  // Update the trip title
+  updateTrip(trip.value.id, { title: editableTitle.value })
+}
+
+const handleTitleKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Enter') {
+    saveTitle()
+  } else if (event.key === 'Escape') {
+    isEditing.value = false
+    editableTitle.value = trip.value?.title || ''
+  }
+}
+
+// Navigation helper
+const goBackToTrips = () => {
+  router.push('/trips')
+}
+
+// Load trip data when on trip detail page - now coordinated with the view
+const loadTripIfNeeded = async () => {
+  if (isOnTripDetailPage.value && tripId.value) {
+    if (shouldReloadTrip(tripId.value)) {
+      // We only need to show the loading state - 
+      // the actual data loading will be handled by TripDetailView
+      shouldShowTrip.value = false
+      isTripLoading.value = true
+    } else {
+      // If trip is already loaded, just show it
+      shouldShowTrip.value = true
+      isTripLoading.value = false
+    }
+  }
+}
+
+// The main view handles fetching trip, we just need to know when it's ready
+watch(
+  trip,
+  (newTrip) => {
+    if (newTrip && isOnTripDetailPage.value) {
+      // Once the trip is loaded, update our UI
+      shouldShowTrip.value = true
+      isTripLoading.value = false
+    }
+  }
+)
+
+// Reset editing state when route changes and update UI state
+watch(
+  () => route.params.id,
+  async (newId, oldId) => {
+    if (newId !== oldId) {
+      isEditing.value = false
+      await loadTripIfNeeded()
+    }
+  },
+  { immediate: true }
+)
+
+// Initial UI setup on component mount
+onMounted(async () => {
+  await loadTripIfNeeded()
+})
 </script>
 
 <template>
   <div class="navbar bg-base-200 px-4 shadow-sm">
-    <div class="flex-1">
-      <router-link to="/trips" class="btn btn-ghost text-xl">{{ t('common.appName') }}</router-link>
+    <div class="flex-1 gap-4">
+      <!-- Back button (only on trip detail page) -->
+      <button v-if="isOnTripDetailPage" 
+              class="btn btn-ghost btn-sm" 
+              @click="goBackToTrips" 
+              aria-label="Back to trips">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+        </svg>
+      </button>
+      
+      <!-- Page title area -->
+      <div class="min-h-[40px] flex items-center">
+        <!-- Trip detail page title with special handling -->
+        <div v-if="isOnTripDetailPage" class="flex items-center">
+          <!-- Edit mode for trip title -->
+          <div v-if="isEditing" class="flex items-center gap-2">
+            <input v-model="editableTitle" type="text" class="input input-bordered text-xl"
+              @keydown="handleTitleKeydown" autofocus />
+            <button @click="saveTitle" class="btn btn-sm btn-primary">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+              </svg>
+            </button>
+            <button @click="toggleEdit" class="btn btn-sm btn-ghost">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <!-- Display mode for trip title or loading state -->
+          <div v-else class="flex items-center gap-2 min-w-[150px]">
+            <!-- Always show a loader while loading - never show old trip data -->
+            <div v-if="isTripLoading || !shouldShowTrip" class="h-8 flex items-center">
+              <div class="loading loading-spinner loading-sm mr-2"></div>
+              <span class="sr-only">{{ t('common.loading') }}</span>
+            </div>
+            <!-- Only show trip title once we have the new data and loading is complete -->
+            <template v-else-if="trip && shouldShowTrip">
+              <h1 class="text-xl font-bold">{{ trip.title }}</h1>
+              <!-- Edit button only shown when trip is loaded -->
+              <button @click="toggleEdit" class="btn btn-sm btn-ghost btn-circle">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                  stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+              </button>
+              <!-- Save status -->
+              <div v-if="saveStatus" class="ml-2">
+                <span :class="[saveStatusClass, 'text-sm font-medium transition-all duration-300 inline-flex items-center gap-1']">
+                  <svg v-if="saveStatus === 'saving'" class="animate-spin h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg"
+                    fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+                    </path>
+                  </svg>
+                  <svg v-else-if="saveStatus === 'saved'" class="h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" fill="none"
+                    viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  {{ saveStatusText }}
+                </span>
+              </div>
+            </template>
+          </div>
+        </div>
+        
+        <!-- Static title for other pages -->
+        <h1 v-else class="text-xl font-bold">{{ pageTitle }}</h1>
+      </div>
     </div>
+    
     <div class="flex-none flex items-center">
       <!-- Sign out button -->
       <button class="btn btn-ghost btn-sm px-4 hover:bg-base-300" @click="handleSignOut" :disabled="isSigningOut">

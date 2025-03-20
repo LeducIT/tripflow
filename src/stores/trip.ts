@@ -10,6 +10,7 @@ const loading = ref(false)
 const saving = ref(false)
 const error = ref<Error | null>(null)
 const saveStatus = ref<'saved' | 'saving' | 'error' | null>(null)
+const lastLoadedTripId = ref<string | null>(null)
 
 // Single trip store
 export function useTrip() {
@@ -19,8 +20,31 @@ export function useTrip() {
   // Auto-save debounce timer
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
+  // Check if a trip is currently loaded with the specified ID
+  const isTripLoaded = computed(() => {
+    return trip.value !== null && lastLoadedTripId.value !== null;
+  });
+
+  // Track if we need to reload for the current trip ID
+  const shouldReloadTrip = (id: string) => {
+    return !isTripLoaded.value || lastLoadedTripId.value !== id;
+  };
+
+  // Clear trip data
+  function clearTrip() {
+    trip.value = null;
+    error.value = null;
+    saveStatus.value = null;
+    lastLoadedTripId.value = null;
+  }
+
   // Fetch a trip by ID
   async function fetchTrip(id: string) {
+    // If we already have this trip loaded, don't reload it
+    if (!shouldReloadTrip(id) && trip.value) {
+      return trip.value;
+    }
+
     if (!user.value) return null;
 
     loading.value = true;
@@ -41,6 +65,7 @@ export function useTrip() {
       }
 
       trip.value = data;
+      lastLoadedTripId.value = id;
       return data;
     } catch (err) {
       console.error('Error fetching trip:', err);
@@ -149,8 +174,12 @@ export function useTrip() {
     saving,
     error,
     saveStatus,
+    isTripLoaded,
+    lastLoadedTripId,
     fetchTrip,
     updateTrip,
-    deleteTrip
+    deleteTrip,
+    clearTrip,
+    shouldReloadTrip
   };
 } 

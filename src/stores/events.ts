@@ -20,6 +20,13 @@ export function useEvents() {
   // Auto-save debounce timer
   let saveTimer: ReturnType<typeof setTimeout> | null = null
 
+  // Clear events state
+  function clearEvents() {
+    events.value = []
+    error.value = null
+    saveStatus.value = null
+  }
+
   // Computed events by type - we don't need startEvent anymore
   const endEvent = computed(() =>
     events.value.find(event => event.type === EventType.END)
@@ -523,6 +530,7 @@ export function useEvents() {
     createEvent,
     updateEvent,
     deleteEvent,
-    reorderEvents
+    reorderEvents,
+    clearEvents
   }
 } 
