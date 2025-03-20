@@ -18,9 +18,9 @@ const {
   loading,
   error,
   regularEvents,
-  startEvent,
   endEvent,
   totalDuration,
+  tripStartTime,
   fetchEvents,
   createEvent,
   reorderEvents
@@ -87,9 +87,6 @@ const recalculateEventTimes = async () => {
       existingEvent.start_time = updatedEvent.start_time
     }
   })
-
-  // In Phase 6, we would save these updated times to the database
-  // For now, we're just updating the local state for display purposes
 }
 
 // Load events when component mounts
@@ -139,7 +136,7 @@ watch(locale, async () => {
       <div class="trip-hero bg-gradient-to-r from-primary/10 to-secondary/10 rounded-xl p-6 mb-8 shadow-md">
         <div class="grid md:grid-cols-2 gap-6">
           <!-- Trip Start Date and Time -->
-          <div v-if="startEvent && startEvent.start_time" class="flex flex-col items-center">
+          <div v-if="tripStartTime" class="flex flex-col items-center">
             <div class="flex items-center gap-2 mb-3">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" fill="none" viewBox="0 0 24 24"
                 stroke="currentColor">
@@ -149,7 +146,7 @@ watch(locale, async () => {
               <h3 class="text-base uppercase tracking-wider text-primary font-medium">{{ t('tripDetail.tripStartsAt') }}
               </h3>
             </div>
-            <span class="text-2xl font-bold">{{ formatTime(startEvent.start_time, locale) }}</span>
+            <span class="text-2xl font-bold">{{ formatTime(tripStartTime, locale) }}</span>
           </div>
 
           <!-- Total duration display -->

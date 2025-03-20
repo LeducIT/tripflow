@@ -13,7 +13,7 @@ const props = defineProps<{
 }>()
 
 const { t, locale } = useI18n()
-const { updateEvent, deleteEvent, saveStatus } = useEvents()
+const { updateEvent, deleteEvent } = useEvents()
 const { trip } = useTrip()
 
 // Edit state
@@ -23,6 +23,9 @@ const editableDuration = ref<number | null>(null)
 const editableTime = ref('')
 const showDeleteConfirm = ref(false)
 const showTimePicker = ref(false)
+// Local save status for this specific event
+const localSaveStatus = ref<'saving' | 'saved' | 'error' | null>(null)
+let saveStatusTimer: ReturnType<typeof setTimeout> | null = null
 
 // Initialize editable values
 const initEditableValues = () => {
@@ -42,7 +45,7 @@ const initEditableValues = () => {
 
 // Auto-save status display text
 const saveStatusText = computed(() => {
-  switch (saveStatus.value) {
+  switch (localSaveStatus.value) {
     case 'saving': return t('notifications.saving')
     case 'saved': return t('notifications.saved')
     case 'error': return t('notifications.saveError')
@@ -52,7 +55,7 @@ const saveStatusText = computed(() => {
 
 // Auto-save status display class
 const saveStatusClass = computed(() => {
-  switch (saveStatus.value) {
+  switch (localSaveStatus.value) {
     case 'saving': return 'text-info'
     case 'saved': return 'text-success'
     case 'error': return 'text-error'
@@ -92,6 +95,19 @@ watch(() => props.event, () => {
   }
 }, { deep: true })
 
+// Clear save status after delay
+const clearSaveStatus = () => {
+  if (saveStatusTimer) {
+    clearTimeout(saveStatusTimer)
+  }
+
+  saveStatusTimer = setTimeout(() => {
+    if (localSaveStatus.value === 'saved') {
+      localSaveStatus.value = null
+    }
+  }, 2000)
+}
+
 // Event handlers
 const toggleEdit = () => {
   if (isEditing.value) {
@@ -107,10 +123,18 @@ const saveChanges = async () => {
   if (!editableTitle.value.trim()) return
 
   // Update event
-  await updateEvent(props.event.id, {
-    title: editableTitle.value,
-    duration_minutes: editableDuration.value || undefined,
-  })
+  localSaveStatus.value = 'saving'
+  try {
+    await updateEvent(props.event.id, {
+      title: editableTitle.value,
+      duration_minutes: editableDuration.value || undefined,
+    })
+    localSaveStatus.value = 'saved'
+    clearSaveStatus()
+  } catch (error) {
+    localSaveStatus.value = 'error'
+    console.error('Error saving event:', error)
+  }
 
   isEditing.value = false
 }
@@ -118,15 +142,37 @@ const saveChanges = async () => {
 const handleTitleChange = () => {
   if (!isEditing.value || !editableTitle.value.trim()) return
 
+  localSaveStatus.value = 'saving'
   updateEvent(props.event.id, { title: editableTitle.value })
+    .then(() => {
+      localSaveStatus.value = 'saved'
+      clearSaveStatus()
+    })
+    .catch(() => {
+      localSaveStatus.value = 'error'
+    })
 }
 
 const handleDurationChange = () => {
   if (!editableDuration.value || editableDuration.value <= 0) return
 
+  localSaveStatus.value = 'saving'
+
+  // Make sure we're not losing the start_time
+  const currentStartTime = props.event.start_time
+
   updateEvent(props.event.id, {
-    duration_minutes: editableDuration.value
+    duration_minutes: editableDuration.value,
+    // Include current start_time to ensure it's preserved
+    ...(currentStartTime && { start_time: currentStartTime })
   })
+    .then(() => {
+      localSaveStatus.value = 'saved'
+      clearSaveStatus()
+    })
+    .catch(() => {
+      localSaveStatus.value = 'error'
+    })
 }
 
 const handleTimeChange = () => {
@@ -136,11 +182,20 @@ const handleTimeChange = () => {
     // Parse time input and create ISO string with trip date
     const isoTime = parseTimeInput(editableTime.value, trip.value.date)
 
+    localSaveStatus.value = 'saving'
     updateEvent(props.event.id, {
       start_time: isoTime
     })
+      .then(() => {
+        localSaveStatus.value = 'saved'
+        clearSaveStatus()
+      })
+      .catch(() => {
+        localSaveStatus.value = 'error'
+      })
   } catch (error) {
     console.error('Error parsing time input:', error)
+    localSaveStatus.value = 'error'
   }
 }
 
@@ -185,9 +240,9 @@ const confirmDelete = async () => {
     <!-- Event display -->
     <div class="card-body p-4 relative">
       <!-- Event header with time and edit controls -->
-      <div class="flex justify-between items-start">
+      <div class="flex justify-between items-start mb-2">
         <div class="flex flex-wrap gap-2 items-center">
-          <!-- Date and Time badge -->
+          <!-- Date and Time badge - always show for all events -->
           <div v-if="event.start_time"
             class="badge badge-lg bg-primary/10 text-primary border-primary px-4 py-4 mb-2 text-sm font-bold">
             {{ eventTime }}
@@ -200,16 +255,16 @@ const confirmDelete = async () => {
           </div>
 
           <!-- Auto-save status indicator -->
-          <span v-if="saveStatus"
+          <span v-if="localSaveStatus"
             :class="[saveStatusClass, 'text-xs font-medium transition-all duration-300 inline-flex items-center gap-1']">
-            <svg v-if="saveStatus === 'saving'" class="animate-spin h-3 w-3" xmlns="http://www.w3.org/2000/svg"
+            <svg v-if="localSaveStatus === 'saving'" class="animate-spin h-3 w-3" xmlns="http://www.w3.org/2000/svg"
               fill="none" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
               <path class="opacity-75" fill="currentColor"
                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
               </path>
             </svg>
-            <svg v-else-if="saveStatus === 'saved'" class="h-3 w-3" xmlns="http://www.w3.org/2000/svg" fill="none"
+            <svg v-else-if="localSaveStatus === 'saved'" class="h-3 w-3" xmlns="http://www.w3.org/2000/svg" fill="none"
               viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
             </svg>
@@ -244,7 +299,7 @@ const confirmDelete = async () => {
       </div>
 
       <!-- Event title when not editing -->
-      <h3 v-if="!isEditing" class="text-xl font-bold mt-2 transition-colors">
+      <h3 v-if="!isEditing" class="text-xl font-bold transition-colors">
         {{ event.title }}
       </h3>
 

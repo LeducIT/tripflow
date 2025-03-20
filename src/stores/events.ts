@@ -4,6 +4,7 @@ import { EventType } from '../types'
 import type { TripEvent, TripEventCreate, TripEventUpdate } from '../types'
 import { useAuth } from './auth'
 import { calculateEventTimes } from '../utils/time'
+import { v4 as uuidv4 } from 'uuid'
 
 // State
 const events = ref<TripEvent[]>([])
@@ -19,11 +20,7 @@ export function useEvents() {
   // Auto-save debounce timer
   let saveTimer: ReturnType<typeof setTimeout> | null = null
 
-  // Computed events by type
-  const startEvent = computed(() =>
-    events.value.find(event => event.type === EventType.START)
-  )
-
+  // Computed events by type - we don't need startEvent anymore
   const endEvent = computed(() =>
     events.value.find(event => event.type === EventType.END)
   )
@@ -36,6 +33,23 @@ export function useEvents() {
   // All events in order
   const sortedEvents = computed(() => {
     return [...events.value].sort((a, b) => a.position - b.position)
+  })
+
+  // New computed property for trip start time - returns the first regular event's start time
+  const tripStartTime = computed(() => {
+    if (regularEvents.value.length > 0 && regularEvents.value[0].start_time) {
+      return regularEvents.value[0].start_time
+    } else if (endEvent.value && endEvent.value.start_time) {
+      return endEvent.value.start_time
+    }
+    return null
+  })
+
+  // Calculate total duration
+  const totalDuration = computed(() => {
+    return regularEvents.value.reduce((total, event) => {
+      return total + (event.duration_minutes || 0)
+    }, 0)
   })
 
   // Fetch events for a trip
@@ -64,8 +78,7 @@ export function useEvents() {
       // Transform data to match our TripEvent type
       const transformedData: TripEvent[] = data.map(item => {
         let eventType: EventType;
-        if (item.is_start) eventType = EventType.START;
-        else if (item.is_end) eventType = EventType.END;
+        if (item.is_end) eventType = EventType.END;
         else eventType = EventType.REGULAR;
 
         return {
@@ -82,29 +95,22 @@ export function useEvents() {
 
       console.log('Transformed data:', transformedData)
 
-      // Store the events
-      events.value = transformedData || []
+      // Store the events, filtering out any start events that may exist in the database
+      events.value = transformedData.filter(event => event.type !== EventType.START) || []
 
-      // Check for existing start and end events
-      const hasStartEvent = events.value.some(event => event.type === EventType.START);
+      // Check for existing end event
       const hasEndEvent = events.value.some(event => event.type === EventType.END);
 
-      console.log('Has start event:', hasStartEvent)
       console.log('Has end event:', hasEndEvent)
 
-      // Create default events only if they don't exist
-      if (!hasStartEvent) {
-        console.log('No start event found, creating default start event')
-        await createDefaultEvent(tripId, 'start')
-      }
-
+      // Create default end event if it doesn't exist
       if (!hasEndEvent) {
         console.log('No end event found, creating default end event')
         await createDefaultEvent(tripId, 'end')
       } else if (endEvent.value && endEvent.value.start_time === null) {
         // Update existing end event with start_time if it's null
         console.log('End event exists but has null start_time, updating it')
-        await updateEventStartTime(endEvent.value.id, 'end');
+        await updateEventStartTime(endEvent.value.id);
       }
 
       // Calculate all event times based on the end event
@@ -131,14 +137,8 @@ export function useEvents() {
     }
   }
 
-  // Update start_time for an existing event (only for end events)
-  async function updateEventStartTime(eventId: string, type: 'start' | 'end') {
-    // Only update end events, start events should not have a start_time
-    if (type === 'start') {
-      console.log('Skipping start_time update for start event - these should not have a start_time')
-      return true
-    }
-
+  // Update start_time for an existing end event
+  async function updateEventStartTime(eventId: string) {
     try {
       // Get current date
       const now = new Date()
@@ -183,8 +183,8 @@ export function useEvents() {
     }
   }
 
-  // Create default start/end events
-  async function createDefaultEvent(tripId: string, type: 'start' | 'end') {
+  // Create default end event
+  async function createDefaultEvent(tripId: string, type: 'end') {
     if (!user.value) {
       console.log('Cannot create default event, missing user')
       return
@@ -192,15 +192,15 @@ export function useEvents() {
 
     console.log(`Creating default ${type} event for trip ${tripId}`)
     try {
-      const order_index = type === 'start' ? 0 : 999
-      const name = type === 'start' ? 'Trip Start' : 'Trip End'
+      const order_index = 999
+      const name = 'Trip End'
 
       // Get current date
       const now = new Date()
       const tomorrow = new Date(now)
       tomorrow.setDate(tomorrow.getDate() + 1)
 
-      // Set default time for end event only
+      // Set default time for end event
       const endTime = new Date(tomorrow)
       endTime.setHours(15, 0, 0, 0) // 3:00 PM tomorrow
 
@@ -208,12 +208,11 @@ export function useEvents() {
       const dbEvent = {
         trip_id: tripId,
         name,
-        duration: 0, // Default duration for start/end events
+        duration: 0, // Default duration for end event
         order_index,
-        is_start: type === 'start',
-        is_end: type === 'end',
-        // Only set start_time for end event
-        ...(type === 'end' ? { start_time: endTime.toISOString() } : {})
+        is_start: false,
+        is_end: true,
+        start_time: endTime.toISOString()
       }
 
       console.log('Inserting default event into database:', dbEvent)
@@ -234,10 +233,11 @@ export function useEvents() {
         id: data.id,
         trip_id: data.trip_id,
         title: data.name,
-        type: type === 'start' ? EventType.START : EventType.END,
+        type: EventType.END,
         duration_minutes: data.duration,
         position: data.order_index,
-        created_at: data.created_at
+        created_at: data.created_at,
+        start_time: data.start_time
       }
 
       // Add to local state
@@ -268,7 +268,7 @@ export function useEvents() {
         name: eventData.title,
         duration: eventData.duration_minutes || 0,
         order_index: maxPosition + 1,
-        is_start: eventData.type === EventType.START,
+        is_start: false,
         is_end: eventData.type === EventType.END
       }
 
@@ -285,7 +285,7 @@ export function useEvents() {
         id: data.id,
         trip_id: data.trip_id,
         title: data.name,
-        type: data.is_start ? EventType.START : (data.is_end ? EventType.END : EventType.REGULAR),
+        type: data.is_end ? EventType.END : EventType.REGULAR,
         duration_minutes: data.duration,
         position: data.order_index,
         created_at: data.created_at
@@ -293,6 +293,15 @@ export function useEvents() {
 
       // Add to local state
       events.value.push(newEvent)
+
+      // Recalculate event times
+      const calculatedEvents = calculateEventTimes(events.value);
+      calculatedEvents.forEach(calculatedEvent => {
+        const existingEvent = events.value.find(e => e.id === calculatedEvent.id);
+        if (existingEvent && calculatedEvent.start_time) {
+          existingEvent.start_time = calculatedEvent.start_time;
+        }
+      });
 
       return newEvent
     } catch (err) {
@@ -350,7 +359,7 @@ export function useEvents() {
           id: data.id,
           trip_id: data.trip_id,
           title: data.name,
-          type: data.is_start ? EventType.START : (data.is_end ? EventType.END : EventType.REGULAR),
+          type: data.is_end ? EventType.END : EventType.REGULAR,
           duration_minutes: data.duration,
           position: data.order_index,
           start_time: data.start_time,
@@ -361,6 +370,19 @@ export function useEvents() {
         const index = events.value.findIndex(e => e.id === eventId)
         if (index !== -1) {
           events.value[index] = updatedEvent
+        }
+
+        // If we updated the duration, recalculate event times
+        if (updates.duration_minutes !== undefined) {
+          const calculatedEvents = calculateEventTimes(events.value);
+
+          // Apply the calculated times to our events
+          calculatedEvents.forEach(calculatedEvent => {
+            const existingEvent = events.value.find(e => e.id === calculatedEvent.id);
+            if (existingEvent && calculatedEvent.start_time) {
+              existingEvent.start_time = calculatedEvent.start_time;
+            }
+          });
         }
 
         saveStatus.value = 'saved'
@@ -393,8 +415,8 @@ export function useEvents() {
     const event = events.value.find(e => e.id === eventId)
     if (!event) return false
 
-    // Don't allow deleting start or end events
-    if (event.type === EventType.START || event.type === EventType.END) {
+    // Don't allow deleting end events
+    if (event.type === EventType.END) {
       return false
     }
 
@@ -425,6 +447,15 @@ export function useEvents() {
         }
       }
 
+      // Recalculate event times
+      const calculatedEvents = calculateEventTimes(events.value);
+      calculatedEvents.forEach(calculatedEvent => {
+        const existingEvent = events.value.find(e => e.id === calculatedEvent.id);
+        if (existingEvent && calculatedEvent.start_time) {
+          existingEvent.start_time = calculatedEvent.start_time;
+        }
+      });
+
       return true
     } catch (err) {
       console.error('Error deleting event:', err)
@@ -440,7 +471,7 @@ export function useEvents() {
     try {
       // Create a map of event ID to new position
       const positions = orderedIds.reduce((acc, id, index) => {
-        acc[id] = index + 1 // +1 because start event is at position 0
+        acc[id] = index + 1
         return acc
       }, {} as Record<string, number>)
 
@@ -460,6 +491,15 @@ export function useEvents() {
           .eq('id', id)
       }
 
+      // Recalculate event times after reordering
+      const calculatedEvents = calculateEventTimes(events.value);
+      calculatedEvents.forEach(calculatedEvent => {
+        const existingEvent = events.value.find(e => e.id === calculatedEvent.id);
+        if (existingEvent && calculatedEvent.start_time) {
+          existingEvent.start_time = calculatedEvent.start_time;
+        }
+      });
+
       return true
     } catch (err) {
       console.error('Error reordering events:', err)
@@ -468,24 +508,17 @@ export function useEvents() {
     }
   }
 
-  // Calculate total duration
-  const totalDuration = computed(() => {
-    return regularEvents.value.reduce((total, event) => {
-      return total + (event.duration_minutes || 0)
-    }, 0)
-  })
-
   return {
     events,
     loading,
     saving,
     error,
     saveStatus,
-    startEvent,
     endEvent,
     regularEvents,
     sortedEvents,
     totalDuration,
+    tripStartTime,
     fetchEvents,
     createEvent,
     updateEvent,

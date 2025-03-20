@@ -1,7 +1,8 @@
-import { addMinutes, format, parse, parseISO } from 'date-fns'
+import { addMinutes, format, parse, parseISO, intervalToDuration } from 'date-fns'
 import type { Locale } from 'date-fns'
 import { enUS, fr } from 'date-fns/locale'
 import type { TripEvent } from '../types'
+import { EventType } from '../types'
 
 // Locale mapping
 const locales: Record<string, Locale> = {
@@ -24,113 +25,116 @@ export function calculateEndTime(startTimeStr: string, durationMinutes: number):
 }
 
 /**
- * Format a time string according to the current locale
- * Always displays the full date and time
+ * Format a date string to a nice human-readable format
+ * Uses compact locale-specific formatting suitable for badges
  */
-export function formatTime(timeStr: string, locale: string = 'en'): string {
-  try {
-    const time = parseISO(timeStr)
-    const dateLocale = locales[locale] || enUS
+export function formatTime(timeString: string | null | undefined, locale: string = 'en'): string {
+  if (!timeString) return ''
 
-    // Always show the full date and time formatted according to locale
-    return format(time, 'PPp', { locale: dateLocale })
+  try {
+    const date = parseISO(timeString)
+    let formatStr = ''
+
+    // Use compact format suitable for badges
+    if (locale === 'fr') {
+      formatStr = 'd MMM HH:mm'
+    } else {
+      formatStr = 'MMM d, h:mm a'
+    }
+
+    return format(date, formatStr, {
+      locale: locale === 'fr' ? fr : enUS
+    })
   } catch (error) {
     console.error('Error formatting time:', error)
-    return timeStr
+    return timeString // Return original if parsing fails
   }
 }
 
 /**
- * Format a duration in minutes to a human-readable format
+ * Format a duration in minutes to a human-readable string
+ * Returns e.g. "2h 30m" for 150 minutes
  */
-export function formatDuration(minutes: number, locale: string = 'en'): string {
+export function formatDuration(minutes: number | null | undefined, locale: string = 'en'): string {
+  if (minutes === null || minutes === undefined) return ''
+
   const hours = Math.floor(minutes / 60)
   const remainingMinutes = minutes % 60
 
+  // Format based on locale
   if (locale === 'fr') {
-    if (hours === 0) {
-      return `${remainingMinutes} min`
-    } else if (remainingMinutes === 0) {
-      return hours === 1 ? `${hours} heure` : `${hours} heures`
-    } else {
-      const hourStr = hours === 1 ? `${hours} heure` : `${hours} heures`
-      return `${hourStr} ${remainingMinutes} min`
-    }
+    if (hours === 0) return `${remainingMinutes}min`
+    if (remainingMinutes === 0) return `${hours}h`
+    return `${hours}h ${remainingMinutes}min`
   } else {
-    // English
-    if (hours === 0) {
-      return `${remainingMinutes} min`
-    } else if (remainingMinutes === 0) {
-      return hours === 1 ? `${hours} hour` : `${hours} hours`
-    } else {
-      const hourStr = hours === 1 ? `${hours} hour` : `${hours} hours`
-      return `${hourStr} ${remainingMinutes} min`
-    }
+    // Default to English
+    if (hours === 0) return `${remainingMinutes}m`
+    if (remainingMinutes === 0) return `${hours}h`
+    return `${hours}h ${remainingMinutes}m`
   }
 }
 
 /**
- * Calculate and update all event times based on the end event time
- * This function calculates all event times in the frontend based on:
- * 1. The end event's fixed start_time
- * 2. All regular events' durations
- * It works backwards from the end event to determine when the start event should begin.
+ * Calculate the start times for all events in a trip based on durations
+ * The end event has a fixed start time, and the other events' times are calculated backwards from there
  */
-export function calculateEventTimes(
-  events: TripEvent[]
-): TripEvent[] {
-  if (!events.length) return []
+export function calculateEventTimes(events: TripEvent[]): TripEvent[] {
+  if (events.length === 0) return []
 
-  // Sort by position
-  const sortedEvents = [...events].sort((a, b) => a.position - b.position)
+  // Make a copy so we don't modify the original
+  const updatedEvents: TripEvent[] = JSON.parse(JSON.stringify(events))
 
-  // Find start and end events
-  const startEvent = sortedEvents.find(e => e.type === 'start')
-  const endEvent = sortedEvents.find(e => e.type === 'end')
+  // Find the end event
+  const endEvent = updatedEvents.find(event => event.type === EventType.END)
 
-  // If no end event or end event has no start_time, we can't calculate
-  if (!endEvent || !endEvent.start_time) return sortedEvents
-
-  // Get all regular events
-  const regularEvents = sortedEvents.filter(e => e.type === 'regular' && e.duration_minutes)
-
-  // If no start event, we can't calculate properly
-  if (!startEvent) return sortedEvents
-
-  // Clone the events to avoid mutating the originals
-  const updatedEvents = [...sortedEvents].map(e => ({ ...e }))
-  const updatedStartEvent = updatedEvents.find(e => e.type === 'start')
-  const updatedEndEvent = updatedEvents.find(e => e.type === 'end')
-
-  if (!updatedStartEvent || !updatedEndEvent) return sortedEvents
-
-  // Start with the end event time
-  let currentDateTime = endEvent.start_time
-
-  // Calculate backwards through the regular events
-  // We need to reverse the sorted regular events to go backwards
-  const reversedRegularEvents = [...regularEvents].reverse()
-
-  // For each regular event, calculate its start time by subtracting its duration from current time
-  for (const event of reversedRegularEvents) {
-    const updatedEvent = updatedEvents.find(e => e.id === event.id)
-    if (updatedEvent && updatedEvent.duration_minutes) {
-      // Current time is the end time of this event
-      // Calculate start time by subtracting duration
-      try {
-        const startTime = new Date(new Date(currentDateTime).getTime() - (updatedEvent.duration_minutes * 60 * 1000))
-        updatedEvent.start_time = startTime.toISOString()
-        currentDateTime = updatedEvent.start_time
-      } catch (error) {
-        console.error('Error calculating event time:', error)
-      }
-    }
+  // If no end event or no start time on end event, we can't calculate
+  if (!endEvent || !endEvent.start_time) {
+    console.warn('Cannot calculate event times: end event missing or has no start time')
+    return updatedEvents
   }
 
-  // Finally, set the start event time to the calculated time
-  updatedStartEvent.start_time = currentDateTime
+  // Sort regular events by position
+  const regularEvents = updatedEvents
+    .filter(event => event.type === EventType.REGULAR)
+    .sort((a, b) => a.position - b.position)
+
+  if (regularEvents.length === 0) {
+    return updatedEvents
+  }
+
+  let currentTime = parseISO(endEvent.start_time)
+
+  // Work backwards from the end event, calculating start times based on durations
+  // Start with the last regular event
+  for (let i = regularEvents.length - 1; i >= 0; i--) {
+    const event = regularEvents[i]
+
+    // Subtract this event's duration from the current time
+    if (event.duration_minutes && event.duration_minutes > 0) {
+      currentTime = addMinutes(currentTime, -event.duration_minutes)
+    }
+
+    // Set the start time for this event
+    event.start_time = currentTime.toISOString()
+  }
 
   return updatedEvents
+}
+
+/**
+ * Get the duration between two events in minutes
+ */
+export function getTimeBetween(startTime: string, endTime: string): number {
+  try {
+    const start = parseISO(startTime)
+    const end = parseISO(endTime)
+
+    const duration = intervalToDuration({ start, end })
+    return (duration.hours || 0) * 60 + (duration.minutes || 0)
+  } catch (error) {
+    console.error('Error calculating time between:', error)
+    return 0
+  }
 }
 
 /**

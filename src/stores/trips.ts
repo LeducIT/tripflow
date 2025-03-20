@@ -95,7 +95,7 @@ export function useTrips() {
     }
   }
 
-  // Create a new trip with start and end events
+  // Create a new trip with end event
   async function createTrip(title: string) {
     if (!user.value) return null
 
@@ -103,7 +103,6 @@ export function useTrips() {
     error.value = null
 
     try {
-      // Start a transaction by using a single batch operation
       // Create trip first
       const newTrip = {
         user_id: user.value.id,
@@ -118,25 +117,13 @@ export function useTrips() {
 
       if (tripErr) throw tripErr
 
-      // Get current date for events
-      const today = new Date()
-      const tomorrow = addDays(today, 1)
+      // Default time for end event
+      const tomorrow = new Date()
+      tomorrow.setDate(tomorrow.getDate() + 1)
+      const endDate = new Date(tomorrow)
+      endDate.setHours(15, 0, 0, 0) // 3:00 PM tomorrow
 
-      // Default time for end event only
-      const endDate = new Date(tomorrow);
-      endDate.setHours(15, 0, 0, 0); // 3:00 PM tomorrow
-
-      // Create start event (without start_time)
-      const startEvent = {
-        trip_id: tripData.id,
-        name: 'Trip Start',
-        duration: 0,
-        order_index: 0,
-        is_start: true,
-        is_end: false
-      }
-
-      // Create end event (with start_time)
+      // Create end event only with start_time
       const endEvent = {
         trip_id: tripData.id,
         name: 'Trip End',
@@ -147,10 +134,10 @@ export function useTrips() {
         start_time: endDate.toISOString()
       }
 
-      // Insert both events
+      // Insert end event
       const { error: eventsErr } = await supabase
         .from('events')
-        .insert([startEvent, endEvent])
+        .insert([endEvent])
 
       if (eventsErr) throw eventsErr
 
