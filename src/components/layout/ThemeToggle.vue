@@ -1,15 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useTheme } from '../../stores/theme'
 
 const { t } = useI18n()
-const theme = ref(localStorage.getItem('theme') || 'light')
-
-const toggleTheme = () => {
-  theme.value = theme.value === 'light' ? 'dark' : 'light'
-  localStorage.setItem('theme', theme.value)
-  document.documentElement.setAttribute('data-theme', theme.value)
-}
+const { theme, toggleTheme } = useTheme()
 </script>
 
 <template>

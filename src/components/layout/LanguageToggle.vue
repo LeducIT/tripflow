@@ -1,41 +1,22 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { ref, watch, onMounted } from 'vue'
+import { useLanguage } from '../../stores/language'
 
-const { locale, t } = useI18n()
+const { t } = useI18n()
+const { locale, toggleLanguage } = useLanguage()
 
-// Explicitly track the current locale in a ref
-const currentLanguage = ref(locale.value || 'en')
-
-// Update the ref when the i18n locale changes
-watch(() => locale.value, (newLocale) => {
-  currentLanguage.value = newLocale
-})
-
-// Initialize on mount
-onMounted(() => {
-  currentLanguage.value = locale.value || 'en'
-})
-
-const toggleLanguage = () => {
-  // Determine the new locale
-  const newLocale = currentLanguage.value === 'en' ? 'fr' : 'en'
-
-  // Update both the i18n instance and our local ref
-  locale.value = newLocale
-  currentLanguage.value = newLocale
-
-  // Store in localStorage
-  localStorage.setItem('language', newLocale)
+// Computed title for tooltip
+const getTitle = () => {
+  return locale.value === 'en' ? 'Changer en français' : 'Switch to English'
 }
 </script>
 
 <template>
   <div class="btn btn-ghost btn-circle flex items-center justify-center" @click="toggleLanguage"
-    :title="currentLanguage === 'en' ? 'Changer en français' : 'Switch to English'">
+    :title="getTitle()">
     <span class="text-lg">
       <!-- Show French flag when in English mode -->
-      <span v-if="currentLanguage === 'en'">🇫🇷</span>
+      <span v-if="locale === 'en'">🇫🇷</span>
       <!-- Show UK flag when in French mode -->
       <span v-else>🇬🇧</span>
     </span>
