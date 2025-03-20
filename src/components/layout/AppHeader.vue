@@ -14,6 +14,7 @@ const auth = useAuth()
 const { signOut, user } = auth
 const { trip, updateTrip, saveStatus, fetchTrip, clearTrip, shouldReloadTrip } = useTrip()
 const isSigningOut = ref(false)
+const isProfileOpen = ref(false)
 
 // Track loading state of trip data
 const isTripLoading = ref(false)
@@ -56,10 +57,62 @@ const saveStatusClass = computed(() => {
   }
 })
 
+// Get user profile data
+const userProfilePicture = computed(() => {
+  // Try to get avatar URL from user metadata or user.user_metadata
+  if (user.value?.user_metadata?.avatar_url) {
+    return user.value.user_metadata.avatar_url;
+  }
+  
+  // Fallback to Gravatar-style avatar using email
+  if (user.value?.email) {
+    const emailHash = user.value.email.trim().toLowerCase();
+    return `https://www.gravatar.com/avatar/${emailHash}?d=mp`;
+  }
+  
+  // Default avatar if no email or avatar URL
+  return 'https://ui-avatars.com/api/?name=User&background=random';
+});
+
+// User display name
+const userDisplayName = computed(() => {
+  return user.value?.user_metadata?.full_name || 
+         user.value?.user_metadata?.name || 
+         user.value?.email?.split('@')[0] || 
+         'User';
+});
+
+// Toggle the profile dropdown
+const toggleProfile = () => {
+  isProfileOpen.value = !isProfileOpen.value;
+};
+
+// Close the profile dropdown when clicking outside
+const closeProfileDropdown = (event: MouseEvent) => {
+  const profileDropdown = document.getElementById('profile-dropdown');
+  const profileButton = document.getElementById('profile-button');
+  
+  if (profileDropdown && !profileDropdown.contains(event.target as Node) && 
+      profileButton && !profileButton.contains(event.target as Node)) {
+    isProfileOpen.value = false;
+  }
+};
+
+// Add click event listener to close dropdown when clicking outside
+onMounted(() => {
+  document.addEventListener('click', closeProfileDropdown);
+});
+
+// Remove event listener when component is unmounted
+onBeforeUnmount(() => {
+  document.removeEventListener('click', closeProfileDropdown);
+});
+
 // Handle sign out with loading state
 const handleSignOut = async () => {
   if (isSigningOut.value) return
 
+  isProfileOpen.value = false;
   isSigningOut.value = true
   try {
     await signOut()
@@ -252,22 +305,55 @@ onMounted(async () => {
         <ThemeToggle />
       </div>
 
-      <!-- Only show divider and sign out button when user is authenticated -->
+      <!-- Only show profile menu when user is authenticated -->
       <template v-if="user">
         <!-- Divider -->
         <div class="h-6 mx-1 divider divider-horizontal"></div>
 
-        <!-- Sign out button - Now last (on the right) -->
-        <button class="px-4 btn btn-ghost btn-sm hover:bg-base-300" @click="handleSignOut" :disabled="isSigningOut">
-          <span class="flex items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            <span v-if="isSigningOut" class="loading loading-spinner loading-xs"></span>
-            <span class="hidden md:inline">{{ t('auth.signOut') }}</span>
-          </span>
-        </button>
+        <!-- User profile dropdown -->
+        <div class="relative">
+          <!-- Profile picture (no visible button styling) -->
+          <div
+            id="profile-button"
+            @click="toggleProfile"
+            class="flex items-center cursor-pointer"
+          >
+            <img
+              :src="userProfilePicture"
+              :alt="userDisplayName"
+              class="object-cover w-8 h-8 rounded-full ring-1 ring-base-content/10"
+            />
+          </div>
+
+          <!-- Dropdown menu -->
+          <div
+            id="profile-dropdown"
+            v-if="isProfileOpen"
+            class="absolute right-0 z-50 w-48 mt-2 rounded-md shadow-lg bg-base-100 ring-1 ring-base-content/10"
+          >
+            <div>
+              <!-- User info -->
+              <div class="px-4 py-2 border-b border-base-content/10">
+                <p class="text-sm font-medium text-base-content">{{ userDisplayName }}</p>
+                <p class="text-xs truncate text-base-content/70">{{ user?.email }}</p>
+              </div>
+              
+              <!-- Sign out option -->
+              <button
+                @click="handleSignOut"
+                :disabled="isSigningOut"
+                class="flex items-center w-full px-4 py-2 text-sm btn btn-outline btn-error hover:bg-base-200"
+              >
+                <span v-if="isSigningOut" class="mr-2 loading loading-spinner loading-xs"></span>
+                <svg v-else xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mr-2 text-base-content/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+                {{ t('auth.signOut') }}
+              </button>
+            </div>
+          </div>
+        </div>
       </template>
     </div>
   </div>
