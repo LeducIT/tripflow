@@ -49,6 +49,22 @@ const formattedTotalDuration = computed(() => {
   return formatDuration(totalDuration.value, locale.value)
 })
 
+// Create a computed property for start time that works even with no events
+const displayStartTime = computed(() => {
+  // First try to use the existing tripStartTime from the store
+  if (tripStartTime.value) {
+    return tripStartTime.value;
+  }
+  
+  // If no tripStartTime (no events), calculate it from the trip end date
+  if (trip.value?.end_date) {
+    // Default start time is at the end of the day (since we work backwards from end date)
+    return trip.value.end_date;
+  }
+  
+  return null;
+});
+
 // Create a computed property that includes the regular events plus the trip end event
 const displayEvents = computed(() => {
   // Start with regular events
@@ -257,11 +273,11 @@ watch(locale, async () => {
 
     <!-- Events display -->
     <div v-else>
-      <!-- Hero section for trip start and duration -->
+      <!-- Hero section for trip start and duration - Show even when there are no events -->
       <div class="p-6 mb-8 shadow-md trip-hero bg-gradient-to-r from-primary/10 to-secondary/10 rounded-xl">
         <div class="grid gap-6 md:grid-cols-2">
-          <!-- Trip Start Date and Time -->
-          <div v-if="tripStartTime" class="flex flex-col items-center">
+          <!-- Trip Start Date and Time - Always show if we have trip data -->
+          <div v-if="displayStartTime" class="flex flex-col items-center">
             <div class="flex items-center gap-2 mb-3">
               <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24"
                 stroke="currentColor">
@@ -271,11 +287,11 @@ watch(locale, async () => {
               <h3 class="text-base font-medium tracking-wider uppercase text-primary">{{ t('tripDetail.tripStartsAt') }}
               </h3>
             </div>
-            <span class="text-2xl font-bold">{{ formatTime(tripStartTime, locale) }}</span>
+            <span class="text-2xl font-bold">{{ formatTime(displayStartTime, locale) }}</span>
           </div>
 
-          <!-- Total duration display -->
-          <div v-if="regularEvents.length > 0" class="flex flex-col items-center">
+          <!-- Total duration display - Show "0 minutes" when no events -->
+          <div class="flex flex-col items-center">
             <div class="flex items-center gap-2 mb-3">
               <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-secondary" fill="none" viewBox="0 0 24 24"
                 stroke="currentColor">
@@ -285,7 +301,9 @@ watch(locale, async () => {
               <h3 class="text-base font-medium tracking-wider uppercase text-secondary">{{ t('tripDetail.totalDuration')
                 }}</h3>
             </div>
-            <span class="text-2xl font-bold">{{ formattedTotalDuration }}</span>
+            <span class="text-2xl font-bold">
+              {{ regularEvents.length > 0 ? formattedTotalDuration : formatDuration(0, locale) }}
+            </span>
           </div>
         </div>
       </div>
