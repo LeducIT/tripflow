@@ -98,7 +98,7 @@ watch(locale, () => {
 </script>
 
 <template>
-  <div class="container px-4 pt-4 mx-auto">
+  <div class="container px-4 mx-auto mt-4">
     <!-- Loading state -->
     <div v-if="loading && !trips.length" class="flex justify-center p-8">
       <span class="loading loading-spinner loading-lg"></span>
@@ -129,21 +129,25 @@ watch(locale, () => {
     <div v-else>
       <!-- Upcoming trips -->
       <div v-if="upcomingTrips.length" class="mb-6">
-        <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          <div v-for="trip in upcomingTrips" :key="trip.id"
-            class="overflow-hidden transition-all duration-300 rounded-lg shadow-md cursor-pointer card bg-base-100 hover:shadow-xl hover:translate-y-[-3px]"
-            @click="goToTrip(trip.id)">
-            <div class="p-1 border-t-4 border-primary"></div>
-            <div class="card-body">
-              <h3 class="justify-center text-center card-title">{{ trip.title }}</h3>
-              <div class="my-1 divider"></div>
-              <p v-if="getTripDate(trip)" 
-                 :class="[getTripDateClass(trip), 'text-sm font-medium text-center']">
+        <ul class="shadow-md list bg-base-100 rounded-box">
+          <li v-for="trip in upcomingTrips" :key="trip.id" 
+              class="transition-all duration-200 cursor-pointer list-row hover:bg-base-200"
+              @click="goToTrip(trip.id)">
+            <div class="w-2 h-10 mr-2 rounded-full bg-primary"></div>
+            <div>
+              <div class="font-medium">{{ trip.title }}</div>
+              <div v-if="getTripDate(trip)" 
+                   :class="[getTripDateClass(trip), 'text-xs uppercase font-semibold opacity-60']">
                 {{ formatTripDate(getTripDate(trip)) }}
-              </p>
+              </div>
             </div>
-          </div>
-        </div>
+            <button class="btn btn-ghost btn-sm">
+              <svg xmlns="http://www.w3.org/2000/svg" class="size-[1.2em]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </li>
+        </ul>
       </div>
 
       <!-- Toggle for past trips -->
@@ -161,21 +165,25 @@ watch(locale, () => {
 
       <!-- Past trips -->
       <div v-if="pastTrips.length && showPastTrips" class="mb-6">
-        <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          <div v-for="trip in pastTrips" :key="trip.id"
-            class="overflow-hidden transition-all duration-300 rounded-lg shadow-md cursor-pointer card bg-base-100/80 hover:shadow-lg hover:bg-base-100"
-            @click="goToTrip(trip.id)">
-            <div class="p-1 border-t-4 border-base-content/30"></div>
-            <div class="card-body">
-              <h3 class="justify-center text-center card-title text-base-content/70">{{ trip.title }}</h3>
-              <div class="my-1 divider"></div>
-              <p v-if="getTripDate(trip)" 
-                 :class="[getTripDateClass(trip), 'text-sm font-medium text-center text-base-content/70']">
+        <ul class="shadow-md list bg-base-100/80 rounded-box">
+          <li v-for="trip in pastTrips" :key="trip.id" 
+              class="transition-all duration-200 cursor-pointer list-row hover:bg-base-200/50"
+              @click="goToTrip(trip.id)">
+            <div class="w-2 h-10 mr-2 rounded-full bg-base-content/30"></div>
+            <div>
+              <div class="font-medium text-base-content/70">{{ trip.title }}</div>
+              <div v-if="getTripDate(trip)" 
+                   :class="[getTripDateClass(trip), 'text-xs uppercase font-semibold opacity-60']">
                 {{ formatTripDate(getTripDate(trip)) }}
-              </p>
+              </div>
             </div>
-          </div>
-        </div>
+            <button class="btn btn-ghost btn-sm text-base-content/70">
+              <svg xmlns="http://www.w3.org/2000/svg" class="size-[1.2em]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </li>
+        </ul>
       </div>
     </div>
 
