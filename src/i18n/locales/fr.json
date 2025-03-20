@@ -41,6 +41,7 @@
     "eventsList": "Chronologie des événements",
     "addEvent": "Ajouter un événement",
     "newEvent": "Nouvel événement",
+    "editEvent": "Modifier l'événement",
     "eventName": "Nom de l'événement",
     "eventTime": "Heure de l'événement",
     "eventNamePlaceholder": "Entrez le nom de l'événement",

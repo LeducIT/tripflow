@@ -49,6 +49,11 @@ const formattedTotalDuration = computed(() => {
   return formatDuration(totalDuration.value, locale.value)
 })
 
+// Translated end event title
+const translatedEndEventTitle = computed(() => {
+  return t('tripDetail.endEvent')
+})
+
 // Event editing
 const editEvent = (eventId: string) => {
   const event = events.value.find(e => e.id === eventId)
@@ -286,7 +291,7 @@ watch(locale, async () => {
                   {{ t('tripDetail.endEvent') }}
                 </div>
               </div>
-              <h3 class="mt-2 text-lg font-bold">{{ endEvent.title }}</h3>
+              <h3 class="mt-2 text-lg font-bold">{{ translatedEndEventTitle }}</h3>
             </div>
           </li>
         </ul>
@@ -413,15 +418,16 @@ watch(locale, async () => {
 /* Make the timeline boxes take up most of the width but leave room for the line */
 .timeline-compact {
   @apply !ml-1;
-  
-  .timeline-end {
-    @apply w-[calc(100%-1rem)] ml-4;
-  }
 }
 
 /* Remove the timeline-start completely from the compact timeline */
 .timeline-compact .timeline-start {
   @apply hidden;
+}
+
+/* Make the timeline boxes take up most of the width but leave room for the line */
+.timeline-compact .timeline-end {
+  @apply w-[calc(100%-1rem)] ml-4;
 }
 
 /* Pull the timeline to the left side of the screen */

@@ -41,6 +41,7 @@
     "eventsList": "Event Timeline",
     "addEvent": "Add Event",
     "newEvent": "New Event",
+    "editEvent": "Edit Event",
     "eventName": "Event Name",
     "eventTime": "Event Time",
     "eventNamePlaceholder": "Enter event name",
