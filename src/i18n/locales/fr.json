@@ -61,7 +61,11 @@
     "dragging": "Réorganisation des événements...",
     "dateFromEndEvent": "Date basée sur la fin du trajet",
     "tripStartsAt": "Le voyage commence le",
-    "tripName": "Nom du voyage"
+    "tripName": "Nom du voyage",
+    "deleteTrip": "Supprimer le voyage",
+    "deleteTripConfirm": "Êtes-vous sûr de vouloir supprimer ce voyage ? Cette action ne peut pas être annulée.",
+    "endEvent": "Fin du voyage",
+    "duration": "Durée"
   },
   "validation": {
     "titleRequired": "Le titre du trajet est requis",
@@ -81,7 +85,8 @@
     "createEvent": "Échec de la création de l'événement. Veuillez réessayer.",
     "updateEvent": "Échec de la mise à jour de l'événement. Veuillez réessayer.",
     "deleteEvent": "Échec de la suppression de l'événement. Veuillez réessayer.",
-    "tripNotFound": "Trajet introuvable"
+    "tripNotFound": "Trajet introuvable",
+    "saveFailed": "Échec de l'enregistrement des modifications"
   },
   "notifications": {
     "saved": "Enregistré",
