@@ -31,20 +31,31 @@
     "deleteTripConfirm": "Êtes-vous sûr de vouloir supprimer ce trajet ? Cette action ne peut pas être annulée.",
     "backToTrips": "Retour aux trajets",
     "upcoming": "Trajets à venir",
-    "past": "Trajets passés"
+    "past": "Trajets passés",
+    "tripNotFound": "Trajet introuvable ou vous n'avez pas la permission de le voir."
   },
   "tripDetail": {
     "tripDetails": "Détails du trajet",
     "events": "Événements",
     "addEvent": "Ajouter un événement",
+    "newEvent": "Nouvel événement",
     "eventName": "Nom de l'événement",
+    "eventTime": "Heure de l'événement",
+    "eventNamePlaceholder": "Entrez le nom de l'événement",
+    "eventDescription": "Description",
+    "eventDescriptionPlaceholder": "Entrez une description (facultatif)",
     "eventDuration": "Durée (minutes)",
     "noEvents": "Aucun événement ajouté pour le moment",
+    "noRegularEvents": "Aucun événement régulier ajouté pour le moment",
+    "totalDuration": "Durée totale",
     "departure": "Départ",
     "departureTime": "Heure de départ",
     "destination": "Destination",
     "destinationTime": "Heure d'arrivée",
-    "reorderEvents": "Glissez les événements pour les réorganiser"
+    "deleteEvent": "Supprimer l'événement",
+    "deleteEventConfirm": "Êtes-vous sûr de vouloir supprimer cet événement ? Cette action ne peut pas être annulée.",
+    "reorderEvents": "Glissez les événements pour les réorganiser",
+    "dragging": "Réorganisation des événements..."
   },
   "validation": {
     "titleRequired": "Le titre du trajet est requis",
@@ -55,6 +66,7 @@
   },
   "errors": {
     "fetchTrips": "Échec du chargement des trajets. Veuillez réessayer.",
+    "fetchTrip": "Échec du chargement des détails du trajet. Veuillez réessayer.",
     "createTrip": "Échec de la création du trajet. Veuillez réessayer.",
     "updateTrip": "Échec de la mise à jour du trajet. Veuillez réessayer.",
     "deleteTrip": "Échec de la suppression du trajet. Veuillez réessayer.",
@@ -65,6 +77,8 @@
   },
   "notifications": {
     "saved": "Enregistré",
+    "saving": "Enregistrement...",
+    "saveError": "Erreur lors de l'enregistrement",
     "tripCreated": "Trajet créé avec succès",
     "tripUpdated": "Trajet mis à jour avec succès",
     "tripDeleted": "Trajet supprimé avec succès",

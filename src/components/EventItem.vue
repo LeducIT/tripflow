@@ -1,0 +1,264 @@
+<script setup lang="ts">
+import { ref, computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { EventType } from '../types'
+import type { TripEvent } from '../types'
+import { formatTime, formatDuration, parseTimeInput } from '../utils/time'
+import { useEvents } from '../stores/events'
+import { useTrip } from '../stores/trip'
+
+const props = defineProps<{
+  event: TripEvent
+  isSpecial?: boolean // For start/end events
+}>()
+
+const { t, locale } = useI18n()
+const { updateEvent, deleteEvent, saveStatus } = useEvents()
+const { trip } = useTrip()
+
+// Edit state
+const isEditing = ref(false)
+const editableTitle = ref('')
+const editableDuration = ref<number | null>(null)
+const editableTime = ref('')
+const showDeleteConfirm = ref(false)
+const showTimePicker = ref(false)
+
+// Initialize editable values
+const initEditableValues = () => {
+  editableTitle.value = props.event.title
+  editableDuration.value = props.event.duration_minutes || null
+
+  // Format time for input
+  if (props.event.start_time) {
+    const date = new Date(props.event.start_time)
+    const hours = date.getHours().toString().padStart(2, '0')
+    const minutes = date.getMinutes().toString().padStart(2, '0')
+    editableTime.value = `${hours}:${minutes}`
+  } else {
+    editableTime.value = ''
+  }
+}
+
+// Auto-save status display text
+const saveStatusText = computed(() => {
+  switch (saveStatus.value) {
+    case 'saving': return t('notifications.saving')
+    case 'saved': return t('notifications.saved')
+    case 'error': return t('notifications.saveError')
+    default: return ''
+  }
+})
+
+// Auto-save status display class
+const saveStatusClass = computed(() => {
+  switch (saveStatus.value) {
+    case 'saving': return 'text-info'
+    case 'saved': return 'text-success'
+    case 'error': return 'text-error'
+    default: return ''
+  }
+})
+
+// Computed values
+const eventTime = computed(() => {
+  if (!props.event.start_time) return ''
+  return formatTime(props.event.start_time, locale.value)
+})
+
+const eventDuration = computed(() => {
+  if (!props.event.duration_minutes) return ''
+  return formatDuration(props.event.duration_minutes, locale.value)
+})
+
+const isStartOrEnd = computed(() => {
+  return props.event.type === EventType.START || props.event.type === EventType.END
+})
+
+const eventTypeClass = computed(() => {
+  if (props.event.type === EventType.START) return 'border-l-4 border-success'
+  if (props.event.type === EventType.END) return 'border-l-4 border-info'
+  return ''
+})
+
+// Watch for prop changes to update editable values
+watch(() => props.event, () => {
+  if (isEditing.value) {
+    initEditableValues()
+  }
+}, { deep: true })
+
+// Event handlers
+const toggleEdit = () => {
+  if (isEditing.value) {
+    isEditing.value = false
+  } else {
+    initEditableValues()
+    isEditing.value = true
+  }
+}
+
+const saveChanges = async () => {
+  // Validate
+  if (!editableTitle.value.trim()) return
+
+  // Update event
+  await updateEvent(props.event.id, {
+    title: editableTitle.value,
+    duration_minutes: editableDuration.value || undefined,
+  })
+
+  isEditing.value = false
+}
+
+const handleTitleChange = () => {
+  if (!isEditing.value || !editableTitle.value.trim()) return
+
+  updateEvent(props.event.id, { title: editableTitle.value })
+}
+
+const handleDurationChange = () => {
+  if (!editableDuration.value || editableDuration.value <= 0) return
+
+  updateEvent(props.event.id, {
+    duration_minutes: editableDuration.value
+  })
+}
+
+const handleTimeChange = () => {
+  if (!editableTime.value || !trip.value) return
+
+  try {
+    // Parse time input and create ISO string with trip date
+    const isoTime = parseTimeInput(editableTime.value, trip.value.date)
+
+    updateEvent(props.event.id, {
+      start_time: isoTime
+    })
+  } catch (error) {
+    console.error('Error parsing time input:', error)
+  }
+}
+
+const confirmDelete = async () => {
+  await deleteEvent(props.event.id)
+  showDeleteConfirm.value = false
+}
+</script>
+
+<template>
+  <div class="card bg-base-100 shadow-md my-2 relative" :class="eventTypeClass">
+    <!-- Delete confirmation dialog -->
+    <dialog :open="showDeleteConfirm" class="modal">
+      <div class="modal-box">
+        <h3 class="font-bold text-lg">{{ t('tripDetail.deleteEvent') }}</h3>
+        <p class="py-4">{{ t('tripDetail.deleteEventConfirm') }}</p>
+        <div class="modal-action">
+          <button class="btn btn-ghost" @click="showDeleteConfirm = false">
+            {{ t('common.cancel') }}
+          </button>
+          <button class="btn btn-error" @click="confirmDelete">
+            {{ t('common.delete') }}
+          </button>
+        </div>
+      </div>
+      <form method="dialog" class="modal-backdrop" @click="showDeleteConfirm = false">
+        <button>close</button>
+      </form>
+    </dialog>
+
+    <!-- Event display -->
+    <div class="card-body p-4">
+      <!-- Event header with time and edit controls -->
+      <div class="flex justify-between items-start">
+        <div class="flex flex-wrap gap-2 items-center">
+          <!-- Time badge -->
+          <div v-if="event.start_time" class="badge badge-primary mb-2">
+            {{ eventTime }}
+          </div>
+
+          <!-- Duration badge for regular events -->
+          <div v-if="!isStartOrEnd && event.duration_minutes" class="badge badge-secondary mb-2">
+            {{ eventDuration }}
+          </div>
+
+          <!-- Auto-save status indicator -->
+          <span v-if="saveStatus" :class="saveStatusClass" class="text-xs animate-pulse ml-2 mb-2">
+            {{ saveStatusText }}
+          </span>
+        </div>
+
+        <!-- Actions -->
+        <div v-if="!isStartOrEnd">
+          <div class="dropdown dropdown-end">
+            <button tabindex="0" class="btn btn-sm btn-ghost btn-circle">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path
+                  d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
+              </svg>
+            </button>
+            <ul tabindex="0" class="dropdown-content menu p-2 shadow bg-base-200 rounded-box w-52">
+              <li>
+                <button @click="toggleEdit">
+                  {{ isEditing ? t('common.cancel') : t('common.edit') }}
+                </button>
+              </li>
+              <li>
+                <button class="text-error" @click="showDeleteConfirm = true">
+                  {{ t('common.delete') }}
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Editable event content -->
+      <div v-if="isEditing">
+        <!-- Time picker (for start/end events) -->
+        <div v-if="isStartOrEnd" class="form-control mb-2">
+          <label class="label">
+            <span class="label-text">{{ t('tripDetail.eventTime') }}</span>
+          </label>
+          <input v-model="editableTime" type="time" class="input input-bordered w-full" @change="handleTimeChange" />
+        </div>
+
+        <!-- Title input -->
+        <div class="form-control mb-2">
+          <label class="label">
+            <span class="label-text">{{ t('tripDetail.eventName') }}</span>
+          </label>
+          <input v-model="editableTitle" type="text" class="input input-bordered w-full" @input="handleTitleChange" />
+        </div>
+
+        <!-- Duration input (only for regular events) -->
+        <div v-if="!isStartOrEnd" class="form-control mb-2">
+          <label class="label">
+            <span class="label-text">{{ t('tripDetail.eventDuration') }}</span>
+          </label>
+          <input v-model.number="editableDuration" type="number" min="1" class="input input-bordered w-full"
+            @change="handleDurationChange" />
+        </div>
+
+        <!-- Save button (for explicit save if needed) -->
+        <div class="mt-4 flex justify-end">
+          <button class="btn btn-primary" @click="saveChanges">
+            {{ t('common.save') }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Non-editable event content -->
+      <div v-else>
+        <h3 class="card-title text-lg">{{ event.title }}</h3>
+      </div>
+
+      <!-- Drag handle indicator -->
+      <div v-if="!isStartOrEnd && !isEditing" class="absolute top-1 right-1 text-base-content/30">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+        </svg>
+      </div>
+    </div>
+  </div>
+</template>

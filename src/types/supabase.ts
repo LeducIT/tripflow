@@ -44,6 +44,7 @@ export interface Database {
           order_index: number
           is_start: boolean
           is_end: boolean
+          start_time?: string
           created_at: string
           updated_at: string
         }
@@ -55,6 +56,7 @@ export interface Database {
           order_index: number
           is_start?: boolean
           is_end?: boolean
+          start_time?: string
           created_at?: string
           updated_at?: string
         }
@@ -66,6 +68,7 @@ export interface Database {
           order_index?: number
           is_start?: boolean
           is_end?: boolean
+          start_time?: string
           created_at?: string
           updated_at?: string
         }
