@@ -145,7 +145,7 @@ watch(locale, () => {
             class="transition-shadow shadow-md cursor-pointer card bg-base-100 hover:shadow-lg"
             @click="goToTrip(trip.id)">
             <div class="card-body">
-              <h3 class="card-title">{{ trip.title }}</h3>
+              <h3 class="text-center card-title">{{ trip.title }}</h3>
               <p v-if="getTripDate(trip)" :class="getTripDateClass(trip)">{{ formatTripDate(getTripDate(trip)) }}</p>
             </div>
           </div>
@@ -157,7 +157,7 @@ watch(locale, () => {
         <h2 class="mb-4 text-xl font-bold text-base-content/70">{{ t('trips.pastTrips') }}</h2>
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           <div v-for="trip in pastTrips" :key="trip.id"
-            class="transition-shadow shadow-sm cursor-pointer card bg-base-100 hover:shadow-md opacity-80"
+            class="transition-shadow shadow-md cursor-pointer card bg-base-100 hover:shadow-lg"
             @click="goToTrip(trip.id)">
             <div class="card-body">
               <h3 class="card-title">{{ trip.title }}</h3>

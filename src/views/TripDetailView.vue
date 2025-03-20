@@ -140,24 +140,14 @@ watch(locale, () => {
 
     <!-- Trip content -->
     <div v-else-if="trip" class="fade-in">
-      <!-- Simplified header with just the delete button -->
-      <div class="flex justify-end mb-6">
-        <button class="btn btn-error" @click="showDeleteConfirm = true">
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-          </svg>
-          {{ t('trips.deleteTrip') }}
-        </button>
-      </div>
-
       <!-- Event timeline -->
       <EventTimeline :tripId="tripId" :shouldFetchEvents="false" />
 
       <!-- Delete confirmation modal -->
       <dialog :open="showDeleteConfirm" class="modal modal-bottom sm:modal-middle">
         <div class="modal-box">
-          <h3 class="text-lg font-bold">{{ t('trips.deleteConfirmTitle') }}</h3>
-          <p class="py-4">{{ t('trips.deleteConfirmMessage') }}</p>
+          <h3 class="text-lg font-bold">{{ t('trips.deleteTrip') }}</h3>
+          <p class="py-4">{{ t('trips.deleteTripConfirm') }}</p>
           <div class="modal-action">
             <button class="btn" @click="showDeleteConfirm = false">{{ t('common.cancel') }}</button>
             <button class="btn btn-error" @click="confirmDeleteTrip">{{ t('common.delete') }}</button>
@@ -167,6 +157,17 @@ watch(locale, () => {
           <button>{{ t('common.close') }}</button>
         </form>
       </dialog>
+
+      <!-- Simplified header with just the delete button -->
+      <div class="flex justify-start mb-6">
+        <button class="btn btn-error" @click="showDeleteConfirm = true">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          {{ t('trips.deleteTrip') }}
+        </button>
+      </div>
+
     </div>
   </div>
 </template>

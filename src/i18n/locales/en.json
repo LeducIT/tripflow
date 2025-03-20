@@ -14,7 +14,8 @@
     "darkMode": "Dark Mode",
     "lightMode": "Light Mode",
     "error": "Error",
-    "success": "Success"
+    "success": "Success",
+    "close": "Close"
   },
   "auth": {
     "signIn": "Sign in",

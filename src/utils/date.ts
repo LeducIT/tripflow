@@ -43,12 +43,6 @@ export function getDateClass(dateStr: string): string {
       return 'text-base-content/70'
     }
 
-    // Within a week
-    const oneWeek = 7 * 24 * 60 * 60 * 1000
-    if (date.getTime() - now.getTime() < oneWeek) {
-      return 'text-accent'
-    }
-
     // Future date
     return 'text-primary'
   } catch (error) {

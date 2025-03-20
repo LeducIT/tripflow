@@ -14,7 +14,8 @@
     "darkMode": "Mode Sombre",
     "lightMode": "Mode Clair",
     "error": "Erreur",
-    "success": "Succès"
+    "success": "Succès",
+    "close": "Fermer"
   },
   "auth": {
     "signIn": "Se connecter",
