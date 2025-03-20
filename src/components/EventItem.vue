@@ -176,13 +176,14 @@ const confirmDelete = async () => {
       <!-- Event header with time and edit controls -->
       <div class="flex justify-between items-start">
         <div class="flex flex-wrap gap-2 items-center">
-          <!-- Time badge -->
-          <div v-if="event.start_time" class="badge badge-primary mb-2">
+          <!-- Date and Time badge -->
+          <div v-if="event.start_time" class="badge badge-lg badge-primary px-3 py-3 mb-2 text-sm font-medium">
             {{ eventTime }}
           </div>
 
           <!-- Duration badge for regular events -->
-          <div v-if="!isStartOrEnd && event.duration_minutes" class="badge badge-secondary mb-2">
+          <div v-if="!isStartOrEnd && event.duration_minutes"
+            class="badge badge-lg badge-secondary px-3 py-3 mb-2 text-sm">
             {{ eventDuration }}
           </div>
 

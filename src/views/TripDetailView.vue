@@ -122,26 +122,16 @@ watch(locale, () => {
 
 <template>
   <div class="container mx-auto px-4 py-8">
-    <!-- Back button -->
-    <button class="btn btn-ghost mb-6" @click="goBackToTrips">
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
-        <path fill-rule="evenodd"
-          d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z"
-          clip-rule="evenodd" />
-      </svg>
-      {{ t('common.back') }}
-    </button>
-
     <!-- Loading state -->
     <div v-if="loading" class="p-8 flex justify-center">
       <span class="loading loading-spinner loading-lg"></span>
     </div>
 
     <!-- Error state -->
-    <div v-else-if="error" class="alert alert-error">
-      <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
+    <div v-else-if="error" class="alert alert-error mb-6">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-          d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
       </svg>
       <div>
         <h3 class="font-bold">{{ t('errors.title') }}</h3>
@@ -149,95 +139,74 @@ watch(locale, () => {
       </div>
     </div>
 
-    <!-- Trip not found -->
-    <div v-else-if="!trip" class="alert alert-warning">
-      <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-          d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-      </svg>
-      <span>{{ t('errors.tripNotFound') }}</span>
-    </div>
-
     <!-- Trip content -->
-    <div v-else>
-      <!-- Title section with edit controls -->
-      <div class="mb-6 flex justify-between items-start">
-        <div class="flex-1">
-          <div v-if="isEditing" class="form-control">
-            <label class="label">
-              <span class="label-text">{{ t('trips.tripTitle') }}</span>
-            </label>
-            <input v-model="editableTitle" type="text" class="input input-bordered w-full text-xl font-bold"
-              @input="handleTitleChange" />
-            <!-- Auto-save status indicator -->
-            <div v-if="saveStatus" class="text-sm mt-2" :class="saveStatusClass">
-              {{ saveStatusText }}
-            </div>
-          </div>
-          <h1 v-else class="text-2xl font-bold">{{ trip.title }}</h1>
-        </div>
+    <div v-else-if="trip">
+      <!-- Trip header with actions -->
+      <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+        <h1 class="text-3xl font-bold mb-4 md:mb-0">{{ trip.title }}</h1>
 
-        <!-- Action buttons -->
-        <div class="dropdown dropdown-end ml-4">
-          <button tabindex="0" class="btn btn-ghost btn-sm btn-circle">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-              <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
+        <div class="flex items-center space-x-2">
+          <button class="btn btn-outline" @click="goBackToTrips">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24"
+              stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
             </svg>
+            {{ t('common.back') }}
           </button>
-          <ul tabindex="0" class="dropdown-content z-[1] menu p-2 shadow bg-base-100 rounded-box w-52">
-            <li>
-              <a @click="toggleEdit">
-                {{ isEditing ? t('common.cancel') : t('common.edit') }}
-              </a>
-            </li>
-            <li>
-              <a @click="showDeleteConfirm = true" class="text-error">
-                {{ t('common.delete') }}
-              </a>
-            </li>
-          </ul>
-        </div>
-      </div>
 
-      <!-- Date section -->
-      <div class="mb-8">
-        <div class="text-lg flex items-center">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-2" viewBox="0 0 20 20"
-            fill="currentColor">
-            <path fill-rule="evenodd"
-              d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z"
-              clip-rule="evenodd" />
-          </svg>
-          <span class="flex-1">{{ formattedDate }}</span>
-          <div class="text-sm text-base-content/70">
-            {{ t('tripDetail.dateFromEndEvent') }}
-          </div>
-        </div>
-      </div>
-
-      <!-- Events timeline -->
-      <div class="bg-base-100 rounded-lg shadow-sm">
-        <EventTimeline v-if="tripId" :tripId="tripId" />
-      </div>
-    </div>
-
-    <!-- Delete confirmation modal -->
-    <dialog :open="showDeleteConfirm" class="modal">
-      <div class="modal-box">
-        <h3 class="font-bold text-lg">{{ t('trips.deleteTrip') }}</h3>
-        <p class="py-4">{{ t('trips.deleteTripConfirm') }}</p>
-        <div class="modal-action">
-          <button class="btn btn-ghost" @click="showDeleteConfirm = false">
-            {{ t('common.cancel') }}
-          </button>
-          <button class="btn btn-error" @click="confirmDeleteTrip">
+          <button class="btn btn-error" @click="showDeleteConfirm = true">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24"
+              stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
             {{ t('common.delete') }}
           </button>
         </div>
       </div>
-      <form method="dialog" class="modal-backdrop" @click="showDeleteConfirm = false">
-        <button>close</button>
-      </form>
-    </dialog>
+
+      <!-- Trip content -->
+      <div class="bg-base-100 rounded-box shadow-sm">
+        <!-- Trip details section -->
+        <div class="p-6">
+          <!-- Title editor -->
+          <div class="form-control w-full mb-6">
+            <label class="label">
+              <span class="label-text">{{ t('tripDetail.tripName') }}</span>
+            </label>
+            <div class="flex items-center">
+              <input v-model="editableTitle" type="text" placeholder="Enter trip name"
+                class="input input-bordered w-full" @input="handleTitleChange" />
+            </div>
+            <!-- Save indicator -->
+            <div v-if="saveStatus" class="mt-2">
+              <span :class="saveStatusClass" class="text-sm">{{ saveStatusText }}</span>
+            </div>
+          </div>
+
+          <!-- Event timeline -->
+          <EventTimeline :tripId="tripId" />
+        </div>
+      </div>
+
+      <!-- Delete confirmation dialog -->
+      <dialog :open="showDeleteConfirm" class="modal">
+        <div class="modal-box">
+          <h3 class="font-bold text-lg">{{ t('tripDetail.deleteTrip') }}</h3>
+          <p class="py-4">{{ t('tripDetail.deleteTripConfirm') }}</p>
+          <div class="modal-action">
+            <button class="btn btn-ghost" @click="showDeleteConfirm = false">
+              {{ t('common.cancel') }}
+            </button>
+            <button class="btn btn-error" @click="confirmDeleteTrip">
+              {{ t('common.delete') }}
+            </button>
+          </div>
+        </div>
+        <form method="dialog" class="modal-backdrop" @click="showDeleteConfirm = false">
+          <button>close</button>
+        </form>
+      </dialog>
+    </div>
   </div>
 </template>

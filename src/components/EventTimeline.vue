@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import EventItem from './EventItem.vue'
 import { useEvents } from '../stores/events'
 import { useTrip } from '../stores/trip'
-import { calculateEventTimes, formatDuration } from '../utils/time'
+import { calculateEventTimes, formatDuration, formatTime } from '../utils/time'
 import { EventType } from '../types'
 import type { TripEventCreate, TripEvent } from '../types'
 
@@ -144,10 +144,20 @@ watch(locale, async () => {
         <span>{{ t('tripDetail.totalDuration', { duration: formattedTotalDuration }) }}</span>
       </div>
 
-      <div class="events-container">
-        <!-- Start event (always first) -->
-        <EventItem v-if="startEvent" :event="startEvent" :isSpecial="true" />
+      <!-- Trip Start Date and Time Header -->
+      <div v-if="startEvent && startEvent.start_time" class="card bg-base-100 shadow-sm p-4 mb-6">
+        <h3 class="text-lg font-bold">{{ t('tripDetail.tripStartsAt') }}</h3>
+        <div class="text-xl mt-2 flex items-center">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2 text-primary" fill="none" viewBox="0 0 24 24"
+            stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>{{ formatTime(startEvent.start_time, locale) }}</span>
+        </div>
+      </div>
 
+      <div class="events-container">
         <!-- Regular events list (without drag and drop for now) -->
         <div class="regular-events space-y-2 my-4">
           <template v-if="regularEvents.length > 0">
