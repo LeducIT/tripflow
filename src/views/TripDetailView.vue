@@ -21,10 +21,10 @@ const {
   shouldReloadTrip
 } = useTrip()
 const { 
-  endEvent, 
   loading: eventsLoading, 
   fetchEvents,
-  clearEvents
+  clearEvents,
+  events
 } = useEvents()
 const { user } = useAuth()
 
@@ -35,12 +35,12 @@ const error = computed(() => tripError.value)
 // Delete confirmation state
 const showDeleteConfirm = ref(false)
 
-// Computed trip date formatted according to locale - derives from end event's start_time
+// Track if we've fetched events for the current trip ID
+const eventsFetchedForTrip = ref<string | null>(null)
+
+// Computed trip date formatted according to locale - uses trip end_date
 const formattedDate = computed(() => {
-  if (endEvent.value?.start_time) {
-    return formatDateWithDay(endEvent.value.start_time, locale.value)
-  }
-  return trip.value?.date ? formatDateWithDay(trip.value.date, locale.value) : ''
+  return trip.value?.end_date ? formatDateWithDay(trip.value.end_date, locale.value) : ''
 })
 
 // Confirm trip deletion
@@ -51,30 +51,38 @@ const confirmDeleteTrip = async () => {
 
 // Load trip and event data in a coordinated way
 const loadTripData = async (id: string) => {
-  console.log('Loading trip data for ID:', id)
+  console.log('[TripDetailView] Loading trip data for ID:', id)
+  console.log('[TripDetailView] Current loading states - trip:', tripLoading.value, 'events:', eventsLoading.value)
   
   // Only reload trip if needed (determined by the store)
   if (shouldReloadTrip(id)) {
-    console.log('Fetching trip data...')
+    console.log('[TripDetailView] Need to reload trip')
     clearTrip() // Clear before loading to prevent stale data
     clearEvents() // Also clear events
+    eventsFetchedForTrip.value = null // Reset the events fetched flag
     
     const tripData = await fetchTrip(id)
     if (!tripData) {
-      console.error('No trip data received')
+      console.error('[TripDetailView] No trip data received')
       return
     }
+    console.log('[TripDetailView] Trip data loaded:', tripData.title)
   } else {
-    console.log('Trip already loaded, skipping fetch')
+    console.log('[TripDetailView] Trip already loaded, skipping fetch')
   }
   
-  // Always fetch events as they might have changed
-  console.log('Fetching events data...')
-  try {
-    await fetchEvents(id)
-    console.log('Events data received, end event:', endEvent.value)
-  } catch (eventsErr) {
-    console.error('Error fetching events:', eventsErr)
+  // Only fetch events if we're not already loading them and haven't fetched for this trip yet
+  if (!eventsLoading.value && eventsFetchedForTrip.value !== id) {
+    console.log('[TripDetailView] Fetching events for trip:', id)
+    try {
+      await fetchEvents(id)
+      console.log('[TripDetailView] Events data received, count:', events.value?.length || 0)
+      eventsFetchedForTrip.value = id // Mark that we've fetched events for this trip
+    } catch (eventsErr) {
+      console.error('[TripDetailView] Error fetching events:', eventsErr)
+    }
+  } else {
+    console.log('[TripDetailView] Events already loading or already fetched for this trip, skipping fetch')
   }
 }
 
@@ -82,6 +90,7 @@ const loadTripData = async (id: string) => {
 watch(
   () => route.params.id,
   async (newId, oldId) => {
+    console.log('[TripDetailView] Route param changed from', oldId, 'to', newId)
     if (newId && newId !== oldId) {
       await loadTripData(newId as string)
     }
@@ -91,6 +100,7 @@ watch(
 
 // Initial load on component mount
 onMounted(async () => {
+  console.log('[TripDetailView] Component mounted')
   if (tripId.value) {
     await loadTripData(tripId.value)
   }
@@ -98,6 +108,7 @@ onMounted(async () => {
 
 // Cleanup on unmount
 onBeforeUnmount(() => {
+  console.log('[TripDetailView] Component unmounting, clearing trip and events')
   clearTrip()
   clearEvents()
 })
@@ -140,7 +151,7 @@ watch(locale, () => {
       </div>
 
       <!-- Event timeline -->
-      <EventTimeline :tripId="tripId" />
+      <EventTimeline :tripId="tripId" :shouldFetchEvents="false" />
 
       <!-- Delete confirmation modal -->
       <dialog :open="showDeleteConfirm" class="modal modal-bottom sm:modal-middle">

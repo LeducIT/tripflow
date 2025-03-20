@@ -75,46 +75,35 @@ export function formatDuration(minutes: number | null | undefined, locale: strin
 }
 
 /**
- * Calculate the start times for all events in a trip based on durations
- * The end event has a fixed start time, and the other events' times are calculated backwards from there
+ * Calculate the start times for all events in a trip based on durations and trip end date
  */
-export function calculateEventTimes(events: TripEvent[]): TripEvent[] {
-  if (events.length === 0) return []
+export function calculateEventTimes(events: TripEvent[], tripEndDate?: string): TripEvent[] {
+  if (events.length === 0 || !tripEndDate) return []
 
   // Make a copy so we don't modify the original
   const updatedEvents: TripEvent[] = JSON.parse(JSON.stringify(events))
 
-  // Find the end event
-  const endEvent = updatedEvents.find(event => event.type === EventType.END)
-
-  // If no end event or no start time on end event, we can't calculate
-  if (!endEvent || !endEvent.start_time) {
-    console.warn('Cannot calculate event times: end event missing or has no start time')
-    return updatedEvents
-  }
-
-  // Sort regular events by position
-  const regularEvents = updatedEvents
-    .filter(event => event.type === EventType.REGULAR)
+  // Sort events by position
+  const sortedEvents = updatedEvents
     .sort((a, b) => a.position - b.position)
 
-  if (regularEvents.length === 0) {
+  if (sortedEvents.length === 0) {
     return updatedEvents
   }
 
-  let currentTime = parseISO(endEvent.start_time)
+  // Start with the trip end date as the current time
+  let currentTime = parseISO(tripEndDate)
 
-  // Work backwards from the end event, calculating start times based on durations
-  // Start with the last regular event
-  for (let i = regularEvents.length - 1; i >= 0; i--) {
-    const event = regularEvents[i]
+  // Work backwards from the end date, calculating start times based on durations
+  for (let i = sortedEvents.length - 1; i >= 0; i--) {
+    const event = sortedEvents[i]
 
     // Subtract this event's duration from the current time
     if (event.duration_minutes && event.duration_minutes > 0) {
       currentTime = addMinutes(currentTime, -event.duration_minutes)
     }
 
-    // Set the start time for this event
+    // Set the calculated start time for this event
     event.start_time = currentTime.toISOString()
   }
 

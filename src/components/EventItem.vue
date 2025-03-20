@@ -79,13 +79,11 @@ const eventDuration = computed(() => {
 })
 
 const isStartOrEnd = computed(() => {
-  return props.event.type === EventType.START || props.event.type === EventType.END
+  return false // No more special events, all events are regular now
 })
 
 const eventTypeClass = computed(() => {
-  if (props.event.type === EventType.START) return 'border-l-4 border-success'
-  if (props.event.type === EventType.END) return 'border-l-4 border-info'
-  return ''
+  return '' // No special event type classes since all events are regular
 })
 
 // Watch for prop changes to update editable values
@@ -179,8 +177,9 @@ const handleTimeChange = () => {
   if (!editableTime.value || !trip.value) return
 
   try {
-    // Parse time input and create ISO string with trip date
-    const isoTime = parseTimeInput(editableTime.value, trip.value.date)
+    // Parse time input and create ISO string with trip end date
+    const tripEndDate = trip.value.end_date || new Date().toISOString()
+    const isoTime = parseTimeInput(editableTime.value, tripEndDate)
 
     localSaveStatus.value = 'saving'
     updateEvent(props.event.id, {
@@ -207,14 +206,11 @@ const confirmDelete = async () => {
 
 <template>
   <div class="card bg-base-100 shadow-md hover:shadow-lg transition-shadow duration-300 my-4 pl-6 relative" :class="[
-    eventTypeClass,
-    isStartOrEnd ? 'border border-base-200' : 'border-l-4',
-    { 'border-l-primary': event.type === EventType.REGULAR },
-    { 'border-l-success': event.type === EventType.START },
-    { 'border-l-info': event.type === EventType.END }
+    'border-l-4',
+    'border-l-primary'
   ]">
     <!-- Timeline dot indicator -->
-    <div v-if="!isStartOrEnd"
+    <div
       class="absolute -left-2 top-1/2 transform -translate-y-1/2 w-4 h-4 rounded-full bg-primary border-2 border-white shadow-sm">
     </div>
 
@@ -249,7 +245,7 @@ const confirmDelete = async () => {
           </div>
 
           <!-- Duration badge for regular events -->
-          <div v-if="!isStartOrEnd && event.duration_minutes"
+          <div v-if="event.duration_minutes"
             class="badge badge-lg bg-secondary/10 text-secondary border-secondary px-4 py-4 mb-2 text-sm font-bold">
             {{ eventDuration }}
           </div>
@@ -273,7 +269,7 @@ const confirmDelete = async () => {
         </div>
 
         <!-- Actions -->
-        <div v-if="!isStartOrEnd">
+        <div>
           <div class="dropdown dropdown-end">
             <button tabindex="0" class="btn btn-sm btn-ghost btn-circle hover:bg-base-200 transition-colors">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
@@ -306,7 +302,7 @@ const confirmDelete = async () => {
       <!-- Editable event content -->
       <div v-if="isEditing">
         <!-- Time picker (for start/end events) -->
-        <div v-if="isStartOrEnd" class="form-control mb-2">
+        <div class="form-control mb-2">
           <label class="label">
             <span class="label-text">{{ t('tripDetail.eventTime') }}</span>
           </label>
@@ -321,8 +317,8 @@ const confirmDelete = async () => {
           <input v-model="editableTitle" type="text" class="input input-bordered w-full" @input="handleTitleChange" />
         </div>
 
-        <!-- Duration input (only for regular events) -->
-        <div v-if="!isStartOrEnd" class="form-control mb-2">
+        <!-- Duration input -->
+        <div class="form-control mb-2">
           <label class="label">
             <span class="label-text">{{ t('tripDetail.eventDuration') }}</span>
           </label>
@@ -339,7 +335,7 @@ const confirmDelete = async () => {
       </div>
 
       <!-- Drag handle indicator -->
-      <div v-if="!isStartOrEnd && !isEditing" class="absolute top-1 right-1 text-base-content/30">
+      <div v-if="!isEditing" class="absolute top-1 right-1 text-base-content/30">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
         </svg>

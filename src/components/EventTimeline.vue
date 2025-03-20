@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, computed, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EventItem from './EventItem.vue'
 import { useEvents } from '../stores/events'
@@ -9,7 +9,8 @@ import { EventType } from '../types'
 import type { TripEventCreate, TripEvent } from '../types'
 
 const props = defineProps<{
-  tripId: string
+  tripId: string,
+  shouldFetchEvents?: boolean
 }>()
 
 const { t, locale } = useI18n()
@@ -18,7 +19,6 @@ const {
   loading,
   error,
   regularEvents,
-  endEvent,
   totalDuration,
   tripStartTime,
   fetchEvents,
@@ -47,11 +47,6 @@ const editEventModalRef = ref<HTMLDialogElement | null>(null)
 // Computed values
 const formattedTotalDuration = computed(() => {
   return formatDuration(totalDuration.value, locale.value)
-})
-
-// Translated end event title
-const translatedEndEventTitle = computed(() => {
-  return t('tripDetail.endEvent')
 })
 
 // Event editing
@@ -140,38 +135,78 @@ const cancelNewEvent = () => {
 const recalculateEventTimes = async () => {
   if (!events.value.length) return
 
-  // Calculate updated events based on durations
-  const updatedEvents = calculateEventTimes(events.value)
+  if (trip.value?.end_date) {
+    // Calculate updated events based on durations
+    const updatedEvents = calculateEventTimes(events.value, trip.value.end_date)
 
-  // Apply the calculated start times to our local events array for display
-  updatedEvents.forEach(updatedEvent => {
-    const existingEvent = events.value.find(e => e.id === updatedEvent.id)
-    if (existingEvent) {
-      existingEvent.start_time = updatedEvent.start_time
-    }
-  })
+    // Apply the calculated start times to our local events array for display
+    updatedEvents.forEach(updatedEvent => {
+      const existingEvent = events.value.find(e => e.id === updatedEvent.id)
+      if (existingEvent) {
+        existingEvent.start_time = updatedEvent.start_time
+      }
+    })
+  }
 }
 
-// Load events when component mounts
-onMounted(async () => {
-  console.log('EventTimeline mounted, tripId:', props.tripId)
-  console.log('Current events length:', events.value.length)
+// Add a flag to track if we've already fetched events
+const hasInitiallyFetched = ref(false)
 
-  // Only fetch events if we don't already have them for this trip
-  if (events.value.length === 0) {
-    console.log('No events found, fetching from API')
-    await fetchEvents(props.tripId)
-  } else {
-    console.log('Events already loaded, skipping fetch')
+// Load events when component mounts, but only if shouldFetchEvents is true
+onMounted(async () => {
+  console.log('[EventTimeline] mounted, tripId:', props.tripId)
+  console.log('[EventTimeline] shouldFetchEvents:', props.shouldFetchEvents)
+  console.log('[EventTimeline] loading state:', loading.value)
+  console.log('[EventTimeline] events count:', events.value.length)
+  console.log('[EventTimeline] has trip with end_date:', trip.value?.end_date ? 'Yes' : 'No')
+  
+  // Skip fetching if the parent component has disabled fetching
+  if (props.shouldFetchEvents === false) {
+    console.log('[EventTimeline] Parent disabled fetching, skipping')
+    return
+  }
+  
+  // Skip fetching if already loading, already fetched, or if we have events
+  if (hasInitiallyFetched.value) {
+    console.log('[EventTimeline] Already fetched once, skipping')
+    return
   }
 
-  console.log('Recalculating event times')
-  await recalculateEventTimes()
+  if (!loading.value && events.value.length === 0) {
+    console.log('[EventTimeline] Fetching events for the first time')
+    hasInitiallyFetched.value = true
+    
+    try {
+      await fetchEvents(props.tripId)
+      console.log('[EventTimeline] Fetch complete, events count:', events.value.length)
+    } catch (err) {
+      console.error('[EventTimeline] Error fetching events:', err)
+    }
+  } else {
+    console.log('[EventTimeline] Skip fetch - already loading or has events')
+  }
+
+  // Only recalculate if we have events AND a trip with end_date
+  if (events.value.length > 0 && trip.value?.end_date) {
+    console.log('[EventTimeline] Recalculating event times')
+    await recalculateEventTimes()
+  } else {
+    console.log('[EventTimeline] Skip recalculation - no events or missing trip end_date')
+  }
+})
+
+// Reset fetch flag when unmounting to avoid issues with component reuse
+onBeforeUnmount(() => {
+  console.log('[EventTimeline] Unmounting')
+  hasInitiallyFetched.value = false
 })
 
 // Watch for locale changes to update formatting
 watch(locale, async () => {
-  await recalculateEventTimes()
+  console.log('[EventTimeline] Locale changed')
+  // We don't need to recalculate here - this was causing extra re-renders
+  // The formatTime and formatDuration functions already use the current locale
+  // and will update reactively when locale changes
 })
 </script>
 
@@ -226,78 +261,62 @@ watch(locale, async () => {
         </div>
       </div>
 
-      <!-- DaisyUI Timeline component -->
-      <div v-if="regularEvents.length > 0 || endEvent" class="my-6">
-        <ul class="timeline timeline-vertical timeline-compact">
-          <!-- Regular events -->
-          <li v-for="(event, index) in regularEvents" :key="event.id">
-            <hr v-if="index > 0" />
-            <div class="timeline-middle">
-              <div class="w-3 h-3 rounded-full bg-base-content"></div>
-            </div>
-            <div class="timeline-end timeline-box w-full md:w-[calc(100%-40px)]" :class="[
-              'bg-base-100 shadow-md hover:shadow-lg transition-all'
-            ]">
-              <!-- Event content -->
-              <div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <!-- Date/time badge -->
-                  <div class="px-4 py-2 text-sm font-medium badge badge-lg bg-primary/10 text-primary border-primary">
-                    {{ formatTime(event.start_time, locale) }}
+      <!-- Timeline or empty state based on whether we have events -->
+      <template v-if="regularEvents.length > 0">
+        <!-- DaisyUI Timeline component -->
+        <div class="my-6">
+          <ul class="timeline timeline-vertical timeline-compact">
+            <!-- Regular events -->
+            <li v-for="(event, index) in regularEvents" :key="event.id">
+              <hr v-if="index > 0" />
+              <div class="timeline-middle">
+                <div class="w-3 h-3 rounded-full bg-base-content"></div>
+              </div>
+              <div class="timeline-end timeline-box w-full md:w-[calc(100%-40px)]" :class="[
+                'bg-base-100 shadow-md hover:shadow-lg transition-all'
+              ]">
+                <!-- Event content -->
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <!-- Date/time badge -->
+                    <div class="px-4 py-2 text-sm font-medium badge badge-lg bg-primary/10 text-primary border-primary">
+                      {{ formatTime(event.start_time, locale) }}
+                    </div>
+                    <!-- Duration badge for regular events -->
+                    <div v-if="event.duration_minutes"
+                      class="px-4 py-2 text-sm font-medium badge badge-lg bg-secondary/10 text-secondary border-secondary">
+                      {{ formatDuration(event.duration_minutes, locale) }}
+                    </div>
                   </div>
-                  <!-- Duration badge for regular events -->
-                  <div v-if="event.duration_minutes"
-                    class="px-4 py-2 text-sm font-medium badge badge-lg bg-secondary/10 text-secondary border-secondary">
-                    {{ formatDuration(event.duration_minutes, locale) }}
-                  </div>
-                </div>
-                <h3 class="mt-2 text-lg font-bold">{{ event.title }}</h3>
+                  <h3 class="mt-2 text-lg font-bold">{{ event.title }}</h3>
 
-                <!-- Action buttons -->
-                <div class="flex justify-end gap-2 mt-3">
-                  <button class="btn btn-sm btn-ghost" @click="showDeleteConfirm = event.id">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
-                      stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                  </button>
-                  <button class="btn btn-sm btn-ghost" @click="editEvent(event.id)">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
-                      stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                    </svg>
-                  </button>
+                  <!-- Action buttons -->
+                  <div class="flex justify-end gap-2 mt-3">
+                    <button class="btn btn-sm btn-ghost" @click="showDeleteConfirm = event.id">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                    <button class="btn btn-sm btn-ghost" @click="editEvent(event.id)">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-            <hr v-if="index < regularEvents.length - 1 || endEvent" />
-          </li>
-
-          <!-- End event (always last) -->
-          <li v-if="endEvent">
-            <hr v-if="regularEvents.length > 0" />
-            <div class="timeline-middle">
-              <div class="w-3 h-3 rounded-full bg-info"></div>
-            </div>
-            <div class="timeline-end timeline-box w-full md:w-[calc(100%-40px)] bg-info/10 shadow-md">
-              <div class="flex flex-wrap items-center gap-2">
-                <!-- Date/time badge -->
-                <div class="gap-1 badge badge-lg badge-info">
-                  {{ formatTime(endEvent.start_time, locale) }}
-                </div>
-                <div class="gap-1 badge badge-lg badge-outline badge-info">
-                  {{ t('tripDetail.endEvent') }}
-                </div>
-              </div>
-              <h3 class="mt-2 text-lg font-bold">{{ translatedEndEventTitle }}</h3>
-            </div>
-          </li>
-        </ul>
-
+              <hr v-if="index < regularEvents.length - 1" />
+            </li>
+          </ul>
+        </div>
+      </template>
+      <template v-else>
         <!-- Empty state -->
-        <div v-if="regularEvents.length === 0 && !endEvent" class="alert alert-warning">
+        <div class="my-6 alert alert-warning">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 stroke-current shrink-0" fill="none"
             viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -305,7 +324,7 @@ watch(locale, async () => {
           </svg>
           <span>{{ t('tripDetail.noEvents') }}</span>
         </div>
-      </div>
+      </template>
 
       <!-- Add event button -->
       <div class="flex justify-center mt-6">

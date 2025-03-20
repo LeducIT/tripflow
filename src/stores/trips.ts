@@ -6,7 +6,6 @@ import { addDays } from 'date-fns'
 
 // State
 const trips = ref<Trip[]>([])
-const tripEndDates = ref<Record<string, string>>({}) // Map of trip ID to end event start_time
 const loading = ref(false)
 const error = ref<Error | null>(null)
 
@@ -17,31 +16,17 @@ export function useTrips() {
   // Computed values
   const pastTrips = computed(() => {
     return trips.value.filter(trip => {
-      // Get the end event date for this trip
-      const endDate = tripEndDates.value[trip.id]
-
-      // If no end event date, fall back to trip date or consider future
-      if (!endDate) {
-        if (!trip.date) return false;
-        return new Date(trip.date) < new Date();
-      }
-
-      return new Date(endDate) < new Date();
+      // Check against trip end_date
+      if (!trip.end_date) return false;
+      return new Date(trip.end_date) < new Date();
     });
   });
 
   const upcomingTrips = computed(() => {
     return trips.value.filter(trip => {
-      // Get the end event date for this trip
-      const endDate = tripEndDates.value[trip.id]
-
-      // If no end event date, fall back to trip date or consider future
-      if (!endDate) {
-        if (!trip.date) return true;
-        return new Date(trip.date) >= new Date();
-      }
-
-      return new Date(endDate) >= new Date();
+      // Check against trip end_date
+      if (!trip.end_date) return true;
+      return new Date(trip.end_date) >= new Date();
     });
   });
 
@@ -58,35 +43,11 @@ export function useTrips() {
         .from('trips')
         .select('*')
         .eq('user_id', user.value.id)
-        .order('date', { ascending: true })
+        .order('end_date', { ascending: true })
 
       if (err) throw err
 
       trips.value = data || []
-
-      // Fetch end events for each trip
-      if (trips.value.length > 0) {
-        const tripIds = trips.value.map(trip => trip.id)
-
-        const { data: eventData, error: eventErr } = await supabase
-          .from('events')
-          .select('*')
-          .in('trip_id', tripIds)
-          .eq('is_end', true)
-
-        if (eventErr) throw eventErr
-
-        // Create a map of trip ID to end event date
-        const endDatesMap: Record<string, string> = {}
-
-        eventData.forEach(event => {
-          if (event.start_time) {
-            endDatesMap[event.trip_id] = event.start_time
-          }
-        })
-
-        tripEndDates.value = endDatesMap
-      }
     } catch (err) {
       console.error('Error fetching trips:', err)
       error.value = err as Error
@@ -95,7 +56,7 @@ export function useTrips() {
     }
   }
 
-  // Create a new trip with end event
+  // Create a new trip with an end_date
   async function createTrip(title: string) {
     if (!user.value) return null
 
@@ -103,10 +64,17 @@ export function useTrips() {
     error.value = null
 
     try {
-      // Create trip first
+      // Default time for trip end date
+      const tomorrow = new Date()
+      tomorrow.setDate(tomorrow.getDate() + 1)
+      const endDate = new Date(tomorrow)
+      endDate.setHours(15, 0, 0, 0) // 3:00 PM tomorrow
+
+      // Create trip with end_date
       const newTrip = {
         user_id: user.value.id,
         title,
+        end_date: endDate.toISOString()
       }
 
       const { data: tripData, error: tripErr } = await supabase
@@ -116,30 +84,6 @@ export function useTrips() {
         .single()
 
       if (tripErr) throw tripErr
-
-      // Default time for end event
-      const tomorrow = new Date()
-      tomorrow.setDate(tomorrow.getDate() + 1)
-      const endDate = new Date(tomorrow)
-      endDate.setHours(15, 0, 0, 0) // 3:00 PM tomorrow
-
-      // Create end event only with start_time
-      const endEvent = {
-        trip_id: tripData.id,
-        name: 'Trip End',
-        duration: 0,
-        order_index: 999,
-        is_start: false,
-        is_end: true,
-        start_time: endDate.toISOString()
-      }
-
-      // Insert end event
-      const { error: eventsErr } = await supabase
-        .from('events')
-        .insert([endEvent])
-
-      if (eventsErr) throw eventsErr
 
       // Add to local trips array
       if (tripData) {
@@ -188,7 +132,6 @@ export function useTrips() {
     error,
     pastTrips,
     upcomingTrips,
-    tripEndDates,
     fetchTrips,
     createTrip,
     deleteTrip

@@ -7,7 +7,7 @@ import { formatDate, getDateClass } from '../utils/date'
 
 const { t, locale } = useI18n()
 const router = useRouter()
-const { trips, tripEndDates, loading, error, pastTrips, upcomingTrips, fetchTrips, createTrip } = useTrips()
+const { trips, loading, error, pastTrips, upcomingTrips, fetchTrips, createTrip } = useTrips()
 
 // New trip form state
 const newTripTitle = ref('')
@@ -20,16 +20,14 @@ const formatTripDate = (dateStr: string) => {
   return formatDate(dateStr, 'PPP', locale.value)
 }
 
-// Get the display date for a trip - prefer end event date, fall back to trip date
+// Get the display date for a trip
 const getTripDate = (trip: any) => {
-  const endDate = tripEndDates.value[trip.id]
-  return endDate || trip.date
+  return trip.end_date
 }
 
 // Get CSS class for date display
 const getTripDateClass = (trip: any) => {
-  const dateStr = getTripDate(trip)
-  return dateStr ? getDateClass(dateStr) : ''
+  return trip.end_date ? getDateClass(trip.end_date) : ''
 }
 
 // Open create trip modal
@@ -99,11 +97,11 @@ watch(locale, () => {
 </script>
 
 <template>
-  <div class="container mx-auto px-4 py-8">
+  <div class="container px-4 py-8 mx-auto">
     <!-- Removed the My Trips heading since it's now in the header -->
 
     <!-- Action bar -->
-    <div class="flex justify-between items-center mb-6">
+    <div class="flex items-center justify-between mb-6">
       <div>
         <button class="btn btn-primary" @click="openCreateTripModal">
           {{ t('trips.createTrip') }}
@@ -112,13 +110,13 @@ watch(locale, () => {
     </div>
 
     <!-- Loading state -->
-    <div v-if="loading && !trips.length" class="p-8 flex justify-center">
+    <div v-if="loading && !trips.length" class="flex justify-center p-8">
       <span class="loading loading-spinner loading-lg"></span>
     </div>
 
     <!-- Error state -->
-    <div v-else-if="error" class="alert alert-error mb-6">
-      <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <div v-else-if="error" class="mb-6 alert alert-error">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
           d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
       </svg>
@@ -129,8 +127,8 @@ watch(locale, () => {
     </div>
 
     <!-- Empty state -->
-    <div v-else-if="!trips.length" class="alert alert-info mb-6">
-      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="stroke-current shrink-0 w-6 h-6">
+    <div v-else-if="!trips.length" class="mb-6 alert alert-info">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="w-6 h-6 stroke-current shrink-0">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
           d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
       </svg>
@@ -141,10 +139,10 @@ watch(locale, () => {
     <div v-else>
       <!-- Upcoming trips -->
       <div v-if="upcomingTrips.length" class="mb-10">
-        <h2 class="text-xl font-bold mb-4 text-primary">{{ t('trips.upcomingTrips') }}</h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <h2 class="mb-4 text-xl font-bold text-primary">{{ t('trips.upcomingTrips') }}</h2>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           <div v-for="trip in upcomingTrips" :key="trip.id"
-            class="card bg-base-100 shadow-md hover:shadow-lg transition-shadow cursor-pointer"
+            class="transition-shadow shadow-md cursor-pointer card bg-base-100 hover:shadow-lg"
             @click="goToTrip(trip.id)">
             <div class="card-body">
               <h3 class="card-title">{{ trip.title }}</h3>
@@ -156,10 +154,10 @@ watch(locale, () => {
 
       <!-- Past trips -->
       <div v-if="pastTrips.length">
-        <h2 class="text-xl font-bold mb-4 text-base-content/70">{{ t('trips.pastTrips') }}</h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <h2 class="mb-4 text-xl font-bold text-base-content/70">{{ t('trips.pastTrips') }}</h2>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           <div v-for="trip in pastTrips" :key="trip.id"
-            class="card bg-base-100 shadow-sm hover:shadow-md transition-shadow cursor-pointer opacity-80"
+            class="transition-shadow shadow-sm cursor-pointer card bg-base-100 hover:shadow-md opacity-80"
             @click="goToTrip(trip.id)">
             <div class="card-body">
               <h3 class="card-title">{{ trip.title }}</h3>
@@ -173,15 +171,15 @@ watch(locale, () => {
     <!-- Create Trip Modal -->
     <dialog ref="modalRef" class="modal">
       <div class="modal-box">
-        <h3 class="text-xl font-semibold mb-4">{{ t('trips.createTrip') }}</h3>
+        <h3 class="mb-4 text-xl font-semibold">{{ t('trips.createTrip') }}</h3>
         
         <form @submit.prevent="handleCreateTrip" class="space-y-4">
           <div class="form-control">
-            <input v-model="newTripTitle" type="text" class="input input-bordered w-full"
+            <input v-model="newTripTitle" type="text" class="w-full input input-bordered"
               :placeholder="t('trips.tripTitle')" autofocus />
           </div>
 
-          <div v-if="formError" class="text-error text-sm mt-2">
+          <div v-if="formError" class="mt-2 text-sm text-error">
             {{ formError }}
           </div>
 
