@@ -148,34 +148,35 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="navbar bg-base-200 px-4 shadow-sm">
-    <div class="flex-1 gap-4">
-      <!-- Back button (only on trip detail page) -->
-      <button v-if="isOnTripDetailPage" 
-              class="btn btn-ghost btn-sm" 
+  <div class="px-4 shadow-sm navbar bg-base-200">
+    <!-- Back button (only on trip detail page) - Now in its own section -->
+    <div v-if="isOnTripDetailPage" class="flex-none mr-2"> 
+      <button class="btn btn-ghost btn-sm" 
               @click="goBackToTrips" 
               aria-label="Back to trips">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
         </svg>
       </button>
-      
-      <!-- Page title area -->
+    </div>
+
+    <!-- Title area - Now separate from the back button -->
+    <div class="flex-1">
       <div class="min-h-[40px] flex items-center">
         <!-- Trip detail page title with special handling -->
         <div v-if="isOnTripDetailPage" class="flex items-center">
           <!-- Edit mode for trip title -->
           <div v-if="isEditing" class="flex items-center gap-2">
-            <input v-model="editableTitle" type="text" class="input input-bordered text-xl"
+            <input v-model="editableTitle" type="text" class="text-xl input input-bordered"
               @keydown="handleTitleKeydown" autofocus />
             <button @click="saveTitle" class="btn btn-sm btn-primary">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
                 stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
               </svg>
             </button>
             <button @click="toggleEdit" class="btn btn-sm btn-ghost">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
                 stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
               </svg>
@@ -184,8 +185,8 @@ onMounted(async () => {
           <!-- Display mode for trip title or loading state -->
           <div v-else class="flex items-center gap-2 min-w-[150px]">
             <!-- Always show a loader while loading - never show old trip data -->
-            <div v-if="isTripLoading || !shouldShowTrip" class="h-8 flex items-center">
-              <div class="loading loading-spinner loading-sm mr-2"></div>
+            <div v-if="isTripLoading || !shouldShowTrip" class="flex items-center h-8">
+              <div class="mr-2 loading loading-spinner loading-sm"></div>
               <span class="sr-only">{{ t('common.loading') }}</span>
             </div>
             <!-- Only show trip title once we have the new data and loading is complete -->
@@ -193,7 +194,7 @@ onMounted(async () => {
               <h1 class="text-xl font-bold">{{ trip.title }}</h1>
               <!-- Edit button only shown when trip is loaded -->
               <button @click="toggleEdit" class="btn btn-sm btn-ghost btn-circle">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24"
                   stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -225,11 +226,11 @@ onMounted(async () => {
       </div>
     </div>
     
-    <div class="flex-none flex items-center">
+    <div class="flex items-center flex-none">
       <!-- Sign out button -->
-      <button class="btn btn-ghost btn-sm px-4 hover:bg-base-300" @click="handleSignOut" :disabled="isSigningOut">
+      <button class="px-4 btn btn-ghost btn-sm hover:bg-base-300" @click="handleSignOut" :disabled="isSigningOut">
         <span class="flex items-center gap-2">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
               d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
           </svg>
@@ -239,7 +240,7 @@ onMounted(async () => {
       </button>
 
       <!-- Divider -->
-      <div class="divider divider-horizontal mx-1 h-6"></div>
+      <div class="h-6 mx-1 divider divider-horizontal"></div>
 
       <!-- Settings group with toggles -->
       <div class="flex items-center gap-1">
