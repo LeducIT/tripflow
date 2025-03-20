@@ -49,6 +49,35 @@ const formattedTotalDuration = computed(() => {
   return formatDuration(totalDuration.value, locale.value)
 })
 
+// Create a computed property that includes the regular events plus the trip end event
+const displayEvents = computed(() => {
+  // Start with regular events
+  const events = [...regularEvents.value]
+  
+  // Add a virtual end event for display purposes if trip has an end date
+  if (trip.value?.end_date) {
+    // Get the end date from the trip
+    const endDate = new Date(trip.value.end_date)
+    
+    // Create a virtual "End" event
+    const endEvent: TripEvent = {
+      id: 'end-virtual-event', // Virtual ID that won't conflict with actual events
+      trip_id: props.tripId,
+      title: t('tripDetail.endEvent'),
+      type: EventType.REGULAR, // We use REGULAR type since we've removed the special types
+      duration_minutes: 0,
+      position: 1000, // High position to ensure it comes last
+      created_at: new Date().toISOString(),
+      start_time: endDate.toISOString() // Convert Date to ISO string
+    }
+    
+    // Add the end event at the end of the array
+    events.push(endEvent)
+  }
+  
+  return events
+})
+
 // Event editing
 const editEvent = (eventId: string) => {
   const event = events.value.find(e => e.id === eventId)
@@ -262,18 +291,20 @@ watch(locale, async () => {
       </div>
 
       <!-- Timeline or empty state based on whether we have events -->
-      <template v-if="regularEvents.length > 0">
+      <template v-if="displayEvents.length > 0">
         <!-- DaisyUI Timeline component -->
         <div class="my-6">
           <ul class="timeline timeline-vertical timeline-compact">
-            <!-- Regular events -->
-            <li v-for="(event, index) in regularEvents" :key="event.id">
+            <!-- Regular events + end event -->
+            <li v-for="(event, index) in displayEvents" :key="event.id">
               <hr v-if="index > 0" />
               <div class="timeline-middle">
-                <div class="w-3 h-3 rounded-full bg-base-content"></div>
+                <div class="w-3 h-3 rounded-full bg-primary" 
+                     :class="event.id === 'end-virtual-event' ? 'bg-primary opacity-80' : 'bg-base-content'"></div>
               </div>
               <div class="timeline-end timeline-box w-full md:w-[calc(100%-40px)]" :class="[
-                'bg-base-100 shadow-md hover:shadow-lg transition-all'
+                'bg-base-100 shadow-md hover:shadow-lg transition-all',
+                event.id === 'end-virtual-event' ? 'border-l-4 border-primary' : ''
               ]">
                 <!-- Event content -->
                 <div>
@@ -282,16 +313,16 @@ watch(locale, async () => {
                     <div class="px-4 py-2 text-sm font-medium badge badge-lg bg-primary/10 text-primary border-primary">
                       {{ formatTime(event.start_time, locale) }}
                     </div>
-                    <!-- Duration badge for regular events -->
-                    <div v-if="event.duration_minutes"
+                    <!-- Duration badge for regular events (not end event) -->
+                    <div v-if="event.duration_minutes && event.id !== 'end-virtual-event'"
                       class="px-4 py-2 text-sm font-medium badge badge-lg bg-secondary/10 text-secondary border-secondary">
                       {{ formatDuration(event.duration_minutes, locale) }}
                     </div>
                   </div>
                   <h3 class="mt-2 text-lg font-bold">{{ event.title }}</h3>
 
-                  <!-- Action buttons -->
-                  <div class="flex justify-end gap-2 mt-3">
+                  <!-- Action buttons - Only for actual events, not for virtual end event -->
+                  <div v-if="event.id !== 'end-virtual-event'" class="flex justify-end gap-2 mt-3">
                     <button class="btn btn-sm btn-ghost" @click="showDeleteConfirm = event.id">
                       <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
@@ -309,7 +340,7 @@ watch(locale, async () => {
                   </div>
                 </div>
               </div>
-              <hr v-if="index < regularEvents.length - 1" />
+              <hr v-if="index < displayEvents.length - 1" />
             </li>
           </ul>
         </div>
