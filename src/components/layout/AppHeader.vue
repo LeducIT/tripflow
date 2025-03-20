@@ -227,7 +227,19 @@ onMounted(async () => {
     </div>
     
     <div class="flex items-center flex-none">
-      <!-- Sign out button -->
+      <!-- Settings group with toggles - Now first -->
+      <div class="flex items-center gap-1">
+        <!-- Language toggle -->
+        <LanguageToggle />
+
+        <!-- Theme toggle -->
+        <ThemeToggle />
+      </div>
+
+      <!-- Divider -->
+      <div class="h-6 mx-1 divider divider-horizontal"></div>
+
+      <!-- Sign out button - Now last (on the right) -->
       <button class="px-4 btn btn-ghost btn-sm hover:bg-base-300" @click="handleSignOut" :disabled="isSigningOut">
         <span class="flex items-center gap-2">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -238,18 +250,6 @@ onMounted(async () => {
           <span class="hidden md:inline">{{ t('auth.signOut') }}</span>
         </span>
       </button>
-
-      <!-- Divider -->
-      <div class="h-6 mx-1 divider divider-horizontal"></div>
-
-      <!-- Settings group with toggles -->
-      <div class="flex items-center gap-1">
-        <!-- Language toggle -->
-        <LanguageToggle />
-
-        <!-- Theme toggle -->
-        <ThemeToggle />
-      </div>
     </div>
   </div>
 </template>
