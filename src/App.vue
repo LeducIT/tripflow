@@ -19,20 +19,20 @@ const { user, loading } = auth
 
 <template>
   <div class="flex flex-col min-h-screen overflow-hidden">
-    <!-- Fixed header at the top -->
-    <div class="fixed top-0 left-0 right-0 z-50">
+    <!-- Fixed header at the top - only shown when authenticated -->
+    <div v-if="user" class="fixed top-0 left-0 right-0 z-50">
       <AppHeader />
     </div>
     
-    <!-- Main content area with padding to account for the fixed header -->
-    <div class="flex-1 overflow-auto pt-[60px]">
+    <!-- Main content area with padding to account for the fixed header (when present) -->
+    <div class="flex-1 overflow-auto" :class="{ 'pt-[60px]': user }">
       <!-- Auth check wrapper -->
       <template v-if="!loading">
         <template v-if="user">
           <RouterView />
         </template>
         <template v-else>
-          <router-view name="auth" />
+          <RouterView />
         </template>
       </template>
       <template v-else>

@@ -10,7 +10,8 @@ import { useTrip } from '../../stores/trip'
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const { signOut } = useAuth()
+const auth = useAuth()
+const { signOut, user } = auth
 const { trip, updateTrip, saveStatus, fetchTrip, clearTrip, shouldReloadTrip } = useTrip()
 const isSigningOut = ref(false)
 
@@ -251,20 +252,23 @@ onMounted(async () => {
         <ThemeToggle />
       </div>
 
-      <!-- Divider -->
-      <div class="h-6 mx-1 divider divider-horizontal"></div>
+      <!-- Only show divider and sign out button when user is authenticated -->
+      <template v-if="user">
+        <!-- Divider -->
+        <div class="h-6 mx-1 divider divider-horizontal"></div>
 
-      <!-- Sign out button - Now last (on the right) -->
-      <button class="px-4 btn btn-ghost btn-sm hover:bg-base-300" @click="handleSignOut" :disabled="isSigningOut">
-        <span class="flex items-center gap-2">
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-          </svg>
-          <span v-if="isSigningOut" class="loading loading-spinner loading-xs"></span>
-          <span class="hidden md:inline">{{ t('auth.signOut') }}</span>
-        </span>
-      </button>
+        <!-- Sign out button - Now last (on the right) -->
+        <button class="px-4 btn btn-ghost btn-sm hover:bg-base-300" @click="handleSignOut" :disabled="isSigningOut">
+          <span class="flex items-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            <span v-if="isSigningOut" class="loading loading-spinner loading-xs"></span>
+            <span class="hidden md:inline">{{ t('auth.signOut') }}</span>
+          </span>
+        </button>
+      </template>
     </div>
   </div>
 </template>
