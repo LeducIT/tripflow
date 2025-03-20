@@ -274,36 +274,36 @@ watch(locale, async () => {
     <!-- Events display -->
     <div v-else>
       <!-- Hero section for trip start and duration - Show even when there are no events -->
-      <div class="p-6 mb-8 shadow-md trip-hero bg-gradient-to-r from-primary/10 to-secondary/10 rounded-xl">
-        <div class="grid gap-6 md:grid-cols-2">
-          <!-- Trip Start Date and Time - Always show if we have trip data -->
-          <div v-if="displayStartTime" class="flex flex-col items-center">
-            <div class="flex items-center gap-2 mb-3">
-              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24"
-                stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              <h3 class="text-base font-medium tracking-wider uppercase text-primary">{{ t('tripDetail.tripStartsAt') }}
-              </h3>
-            </div>
-            <span class="text-2xl font-bold">{{ formatTime(displayStartTime, locale) }}</span>
+      <div class="w-full shadow stats stats-vertical md:stats-horizontal">
+        <!-- Trip Start Date and Time - Always show if we have trip data -->
+        <div v-if="displayStartTime" class="stat">
+          <div class="stat-title text-primary">{{ t('tripDetail.tripStartsAt') }}</div>
+          <div class="stat-value">{{ formatTime(displayStartTime, locale) }}</div>
+          <div class="stat-desc">
+            <svg xmlns="http://www.w3.org/2000/svg" class="inline-block w-4 h-4 mr-1 translate-y-[-2px]" fill="none" viewBox="0 0 24 24"
+              stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            {{ t('tripDetail.startTimeInfo') }}
           </div>
+        </div>
 
-          <!-- Total duration display - Show "0 minutes" when no events -->
-          <div class="flex flex-col items-center">
-            <div class="flex items-center gap-2 mb-3">
-              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-secondary" fill="none" viewBox="0 0 24 24"
-                stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <h3 class="text-base font-medium tracking-wider uppercase text-secondary">{{ t('tripDetail.totalDuration')
-                }}</h3>
-            </div>
-            <span class="text-2xl font-bold">
-              {{ regularEvents.length > 0 ? formattedTotalDuration : formatDuration(0, locale) }}
-            </span>
+        <!-- Total duration display - Show "0 minutes" when no events -->
+        <div class="stat">
+          <div class="stat-title text-secondary">{{ t('tripDetail.totalDuration') }}</div>
+          <div class="stat-value">
+            {{ regularEvents.length > 0 ? formattedTotalDuration : formatDuration(0, locale) }}
+          </div>
+          <div class="stat-desc">
+            <svg xmlns="http://www.w3.org/2000/svg" class="inline-block w-4 h-4 mr-1 translate-y-[-1.5px]" fill="none" viewBox="0 0 24 24"
+              stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            {{ regularEvents.length <= 1 ? 
+               `${regularEvents.length} ${t('tripDetail.eventSingular')}` : 
+               `${regularEvents.length} ${t('tripDetail.eventPlural')}` }}
           </div>
         </div>
       </div>
@@ -337,7 +337,7 @@ watch(locale, async () => {
                       {{ formatDuration(event.duration_minutes, locale) }}
                     </div>
                   </div>
-                  <h3 class="mt-2 text-lg font-bold">{{ event.title }}</h3>
+                  <h3 class="mt-2 text-lg font-bold text-start">{{ event.title }}</h3>
 
                   <!-- Action buttons - Only for actual events, not for virtual end event -->
                   <div v-if="event.id !== 'end-virtual-event'" class="flex justify-end gap-2 mt-3">
@@ -468,7 +468,7 @@ watch(locale, async () => {
 
   <!-- Floating Action Button for adding new event -->
   <button 
-    class="btn btn-primary btn-circle shadow-lg fixed bottom-8 right-8 w-16 h-16 text-2xl z-10"
+    class="fixed z-10 w-16 h-16 text-2xl shadow-lg btn btn-primary btn-circle bottom-8 right-8"
     @click="openNewEventModal"
     aria-label="Add new event">
     <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">

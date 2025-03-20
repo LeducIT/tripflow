@@ -41,6 +41,8 @@
   "tripDetail": {
     "tripDetails": "Détails du trajet",
     "events": "Événements",
+    "eventSingular": "Événement",
+    "eventPlural": "Événements",
     "eventsList": "Chronologie des événements",
     "addEvent": "Ajouter un événement",
     "newEvent": "Nouvel événement",
@@ -69,7 +71,9 @@
     "deleteTrip": "Supprimer le voyage",
     "deleteTripConfirm": "Êtes-vous sûr de vouloir supprimer ce voyage ? Cette action ne peut pas être annulée.",
     "endEvent": "Fin du voyage",
-    "duration": "Durée"
+    "duration": "Durée",
+    "title": "Détails du voyage",
+    "startTimeInfo": "Calculée en fonction des événements"
   },
   "validation": {
     "titleRequired": "Le titre du trajet est requis",
