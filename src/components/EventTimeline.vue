@@ -135,31 +135,47 @@ watch(locale, async () => {
 
     <!-- Events display -->
     <div v-else>
-      <!-- Total duration display -->
-      <div class="alert alert-info mb-4" v-if="regularEvents.length > 0">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="stroke-current shrink-0 w-6 h-6">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-        </svg>
-        <span>{{ t('tripDetail.totalDuration', { duration: formattedTotalDuration }) }}</span>
-      </div>
+      <!-- Hero section for trip start and duration -->
+      <div class="trip-hero bg-gradient-to-r from-primary/10 to-secondary/10 rounded-xl p-6 mb-8 shadow-md">
+        <div class="grid md:grid-cols-2 gap-6">
+          <!-- Trip Start Date and Time -->
+          <div v-if="startEvent && startEvent.start_time" class="flex flex-col items-center">
+            <div class="flex items-center gap-2 mb-3">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-primary" fill="none" viewBox="0 0 24 24"
+                stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <h3 class="text-base uppercase tracking-wider text-primary font-medium">{{ t('tripDetail.tripStartsAt') }}
+              </h3>
+            </div>
+            <span class="text-2xl font-bold">{{ formatTime(startEvent.start_time, locale) }}</span>
+          </div>
 
-      <!-- Trip Start Date and Time Header -->
-      <div v-if="startEvent && startEvent.start_time" class="card bg-base-100 shadow-sm p-4 mb-6">
-        <h3 class="text-lg font-bold">{{ t('tripDetail.tripStartsAt') }}</h3>
-        <div class="text-xl mt-2 flex items-center">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2 text-primary" fill="none" viewBox="0 0 24 24"
-            stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-          </svg>
-          <span>{{ formatTime(startEvent.start_time, locale) }}</span>
+          <!-- Total duration display -->
+          <div v-if="regularEvents.length > 0" class="flex flex-col items-center">
+            <div class="flex items-center gap-2 mb-3">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-secondary" fill="none" viewBox="0 0 24 24"
+                stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <h3 class="text-base uppercase tracking-wider text-secondary font-medium">{{ t('tripDetail.totalDuration')
+                }}</h3>
+            </div>
+            <span class="text-2xl font-bold">{{ formattedTotalDuration }}</span>
+          </div>
         </div>
       </div>
 
-      <div class="events-container">
+      <h3 class="text-xl font-bold mb-4 border-b pb-2">{{ t('tripDetail.eventsList') }}</h3>
+
+      <div class="events-container relative">
+        <!-- Vertical timeline line -->
+        <div class="absolute left-4 top-4 bottom-4 w-0.5 bg-base-300 rounded-full"></div>
+
         <!-- Regular events list (without drag and drop for now) -->
-        <div class="regular-events space-y-2 my-4">
+        <div class="regular-events space-y-4 my-4 relative">
           <template v-if="regularEvents.length > 0">
             <EventItem v-for="event in regularEvents" :key="event.id" :event="event" />
           </template>
@@ -179,46 +195,48 @@ watch(locale, async () => {
         <EventItem v-if="endEvent" :event="endEvent" :isSpecial="true" />
       </div>
 
-      <!-- New event form -->
-      <div v-if="showNewEventForm" class="card bg-base-200 my-4 p-4">
-        <h3 class="text-lg font-bold mb-2">{{ t('tripDetail.addEvent') }}</h3>
-
-        <div class="form-control mb-2">
-          <label class="label">
-            <span class="label-text">{{ t('tripDetail.eventName') }}</span>
-          </label>
-          <input v-model="newEventTitle" type="text" class="input input-bordered w-full" />
-        </div>
-
-        <div class="form-control mb-2">
-          <label class="label">
-            <span class="label-text">{{ t('tripDetail.eventDuration') }}</span>
-          </label>
-          <input v-model.number="newEventDuration" type="number" min="1" class="input input-bordered w-full" />
-          <label class="label">
-            <span class="label-text-alt">{{ t('tripDetail.durationMinutes') }}</span>
-          </label>
-        </div>
-
-        <div class="flex justify-end gap-2 mt-4">
-          <button class="btn btn-ghost" @click="cancelNewEvent">
-            {{ t('common.cancel') }}
-          </button>
-          <button class="btn btn-primary" @click="createNewEvent">
-            {{ t('common.add') }}
-          </button>
-        </div>
-      </div>
-
       <!-- Add event button -->
-      <div v-if="!showNewEventForm" class="flex justify-end mt-4">
-        <button class="btn btn-primary" @click="showNewEventForm = true">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2" fill="none" viewBox="0 0 24 24"
-            stroke="currentColor">
+      <div v-if="!showNewEventForm" class="flex justify-center mt-6">
+        <button class="btn btn-primary px-6 gap-2 shadow-md hover:shadow-lg transition-all"
+          @click="showNewEventForm = true">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
           </svg>
           {{ t('tripDetail.addEvent') }}
         </button>
+      </div>
+
+      <!-- New event form -->
+      <div v-if="showNewEventForm" class="card bg-base-200 mt-6 p-5 border border-base-300 shadow-md rounded-xl">
+        <h3 class="text-lg font-bold mb-4 pb-2 border-b">{{ t('tripDetail.addEvent') }}</h3>
+
+        <div class="form-control mb-4">
+          <label class="label">
+            <span class="label-text font-medium">{{ t('tripDetail.eventName') }}</span>
+          </label>
+          <input v-model="newEventTitle" type="text" class="input input-bordered w-full focus:border-primary"
+            placeholder="Event name" />
+        </div>
+
+        <div class="form-control mb-4">
+          <label class="label">
+            <span class="label-text font-medium">{{ t('tripDetail.eventDuration') }}</span>
+          </label>
+          <div class="flex items-center">
+            <input v-model.number="newEventDuration" type="number" min="1"
+              class="input input-bordered w-full focus:border-primary" />
+            <span class="ml-3 text-sm text-base-content/70">{{ t('tripDetail.durationMinutes') }}</span>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 mt-4">
+          <button class="btn btn-ghost hover:bg-base-300 transition-colors" @click="cancelNewEvent">
+            {{ t('common.cancel') }}
+          </button>
+          <button class="btn btn-primary shadow-sm" @click="createNewEvent">
+            {{ t('common.add') }}
+          </button>
+        </div>
       </div>
     </div>
   </div>

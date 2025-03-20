@@ -38,6 +38,7 @@
   "tripDetail": {
     "tripDetails": "Trip Details",
     "events": "Events",
+    "eventsList": "Event Timeline",
     "addEvent": "Add Event",
     "newEvent": "New Event",
     "eventName": "Event Name",
@@ -49,7 +50,7 @@
     "durationMinutes": "minutes",
     "noEvents": "No events added yet",
     "noRegularEvents": "No regular events added yet",
-    "totalDuration": "Total Duration: {duration}",
+    "totalDuration": "Total Duration",
     "departure": "Departure",
     "departureTime": "Departure Time",
     "destination": "Destination",

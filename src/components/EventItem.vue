@@ -151,7 +151,18 @@ const confirmDelete = async () => {
 </script>
 
 <template>
-  <div class="card bg-base-100 shadow-md my-2 relative" :class="eventTypeClass">
+  <div class="card bg-base-100 shadow-md hover:shadow-lg transition-shadow duration-300 my-4 pl-6 relative" :class="[
+    eventTypeClass,
+    isStartOrEnd ? 'border border-base-200' : 'border-l-4',
+    { 'border-l-primary': event.type === EventType.REGULAR },
+    { 'border-l-success': event.type === EventType.START },
+    { 'border-l-info': event.type === EventType.END }
+  ]">
+    <!-- Timeline dot indicator -->
+    <div v-if="!isStartOrEnd"
+      class="absolute -left-2 top-1/2 transform -translate-y-1/2 w-4 h-4 rounded-full bg-primary border-2 border-white shadow-sm">
+    </div>
+
     <!-- Delete confirmation dialog -->
     <dialog :open="showDeleteConfirm" class="modal">
       <div class="modal-box">
@@ -172,23 +183,36 @@ const confirmDelete = async () => {
     </dialog>
 
     <!-- Event display -->
-    <div class="card-body p-4">
+    <div class="card-body p-4 relative">
       <!-- Event header with time and edit controls -->
       <div class="flex justify-between items-start">
         <div class="flex flex-wrap gap-2 items-center">
           <!-- Date and Time badge -->
-          <div v-if="event.start_time" class="badge badge-lg badge-primary px-3 py-3 mb-2 text-sm font-medium">
+          <div v-if="event.start_time"
+            class="badge badge-lg bg-primary/10 text-primary border-primary px-4 py-4 mb-2 text-sm font-semibold">
             {{ eventTime }}
           </div>
 
           <!-- Duration badge for regular events -->
           <div v-if="!isStartOrEnd && event.duration_minutes"
-            class="badge badge-lg badge-secondary px-3 py-3 mb-2 text-sm">
+            class="badge badge-lg bg-secondary/10 text-secondary border-secondary px-4 py-4 mb-2 text-sm font-medium">
             {{ eventDuration }}
           </div>
 
           <!-- Auto-save status indicator -->
-          <span v-if="saveStatus" :class="saveStatusClass" class="text-xs animate-pulse ml-2 mb-2">
+          <span v-if="saveStatus"
+            :class="[saveStatusClass, 'text-xs font-medium transition-all duration-300 inline-flex items-center gap-1']">
+            <svg v-if="saveStatus === 'saving'" class="animate-spin h-3 w-3" xmlns="http://www.w3.org/2000/svg"
+              fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+              </path>
+            </svg>
+            <svg v-else-if="saveStatus === 'saved'" class="h-3 w-3" xmlns="http://www.w3.org/2000/svg" fill="none"
+              viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+            </svg>
             {{ saveStatusText }}
           </span>
         </div>
@@ -196,20 +220,21 @@ const confirmDelete = async () => {
         <!-- Actions -->
         <div v-if="!isStartOrEnd">
           <div class="dropdown dropdown-end">
-            <button tabindex="0" class="btn btn-sm btn-ghost btn-circle">
+            <button tabindex="0" class="btn btn-sm btn-ghost btn-circle hover:bg-base-200 transition-colors">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                 <path
                   d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
               </svg>
             </button>
-            <ul tabindex="0" class="dropdown-content z-[1] menu p-2 shadow bg-base-100 rounded-box w-52">
+            <ul tabindex="0"
+              class="dropdown-content z-[1] menu p-2 shadow-lg bg-base-100 rounded-box w-52 border border-base-200">
               <li>
-                <a @click="toggleEdit">
+                <a @click="toggleEdit" class="hover:bg-base-200 transition-colors">
                   {{ isEditing ? t('common.cancel') : t('common.edit') }}
                 </a>
               </li>
               <li>
-                <a @click="showDeleteConfirm = true" class="text-error">
+                <a @click="showDeleteConfirm = true" class="text-error hover:bg-error/10 transition-colors">
                   {{ t('common.delete') }}
                 </a>
               </li>
@@ -217,6 +242,11 @@ const confirmDelete = async () => {
           </div>
         </div>
       </div>
+
+      <!-- Event title when not editing -->
+      <h3 v-if="!isEditing" class="text-xl font-bold mt-2 transition-colors">
+        {{ event.title }}
+      </h3>
 
       <!-- Editable event content -->
       <div v-if="isEditing">
@@ -251,11 +281,6 @@ const confirmDelete = async () => {
             {{ t('common.save') }}
           </button>
         </div>
-      </div>
-
-      <!-- Non-editable event content -->
-      <div v-else>
-        <h3 class="card-title text-lg">{{ event.title }}</h3>
       </div>
 
       <!-- Drag handle indicator -->
