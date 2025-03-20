@@ -25,35 +25,15 @@ export function calculateEndTime(startTimeStr: string, durationMinutes: number):
 
 /**
  * Format a time string according to the current locale
+ * Always displays the full date and time
  */
 export function formatTime(timeStr: string, locale: string = 'en'): string {
   try {
     const time = parseISO(timeStr)
     const dateLocale = locales[locale] || enUS
 
-    // Check if date is today or tomorrow
-    const today = new Date()
-    const tomorrow = new Date(today)
-    tomorrow.setDate(tomorrow.getDate() + 1)
-
-    const timeDate = new Date(timeStr)
-
-    const isToday = timeDate.getDate() === today.getDate() &&
-      timeDate.getMonth() === today.getMonth() &&
-      timeDate.getFullYear() === today.getFullYear()
-
-    const isTomorrow = timeDate.getDate() === tomorrow.getDate() &&
-      timeDate.getMonth() === tomorrow.getMonth() &&
-      timeDate.getFullYear() === tomorrow.getFullYear()
-
-    // For a different day, show date and time
-    if (!isToday && !isTomorrow) {
-      // Show full date and time for different days
-      return format(time, 'PPp', { locale: dateLocale })
-    }
-
-    // Just show time for today and tomorrow
-    return format(time, 'p', { locale: dateLocale })
+    // Always show the full date and time formatted according to locale
+    return format(time, 'PPp', { locale: dateLocale })
   } catch (error) {
     console.error('Error formatting time:', error)
     return timeStr

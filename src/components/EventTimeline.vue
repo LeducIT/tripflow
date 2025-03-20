@@ -161,7 +161,7 @@ watch(locale, async () => {
                   d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <h3 class="text-base uppercase tracking-wider text-secondary font-medium">{{ t('tripDetail.totalDuration')
-                }}</h3>
+              }}</h3>
             </div>
             <span class="text-2xl font-bold">{{ formattedTotalDuration }}</span>
           </div>
