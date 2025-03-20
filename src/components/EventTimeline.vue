@@ -375,17 +375,6 @@ watch(locale, async () => {
         </div>
       </template>
 
-      <!-- Add event button -->
-      <div class="flex justify-center mt-6">
-        <button class="gap-2 px-6 transition-all shadow-md btn btn-primary hover:shadow-lg"
-          @click="openNewEventModal">
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-          </svg>
-          {{ t('tripDetail.addEvent') }}
-        </button>
-      </div>
-
       <!-- New event modal dialog -->
       <dialog ref="newEventModalRef" class="modal">
         <div class="modal-box">
@@ -476,6 +465,16 @@ watch(locale, async () => {
       </dialog>
     </div>
   </div>
+
+  <!-- Floating Action Button for adding new event -->
+  <button 
+    class="btn btn-primary btn-circle shadow-lg fixed bottom-8 right-8 w-16 h-16 text-2xl z-10"
+    @click="openNewEventModal"
+    aria-label="Add new event">
+    <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+    </svg>
+  </button>
 </template>
 
 <style scoped>

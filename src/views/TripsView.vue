@@ -100,15 +100,6 @@ watch(locale, () => {
   <div class="container px-4 py-8 mx-auto">
     <!-- Removed the My Trips heading since it's now in the header -->
 
-    <!-- Action bar -->
-    <div class="flex items-center justify-between mb-6">
-      <div>
-        <button class="btn btn-primary" @click="openCreateTripModal">
-          {{ t('trips.createTrip') }}
-        </button>
-      </div>
-    </div>
-
     <!-- Loading state -->
     <div v-if="loading && !trips.length" class="flex justify-center p-8">
       <span class="loading loading-spinner loading-lg"></span>
@@ -210,5 +201,15 @@ watch(locale, () => {
         <button>close</button>
       </form>
     </dialog>
+    
+    <!-- Floating Action Button for creating new trip -->
+    <button 
+      class="btn btn-primary btn-circle shadow-lg fixed bottom-8 right-8 w-16 h-16 text-2xl z-10"
+      @click="openCreateTripModal"
+      aria-label="Create new trip">
+      <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+      </svg>
+    </button>
   </div>
 </template>
