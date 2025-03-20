@@ -34,6 +34,8 @@
     "backToTrips": "Retour aux trajets",
     "upcomingTrips": "Trajets à venir",
     "pastTrips": "Trajets passés",
+    "showPastTrips": "Afficher les trajets passés",
+    "hidePastTrips": "Masquer les trajets passés",
     "tripNotFound": "Trajet introuvable ou vous n'avez pas la permission de le voir."
   },
   "tripDetail": {

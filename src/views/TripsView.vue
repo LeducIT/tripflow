@@ -14,6 +14,7 @@ const newTripTitle = ref('')
 const isSaving = ref(false)
 const formError = ref('')
 const modalRef = ref<HTMLDialogElement | null>(null)
+const showPastTrips = ref(false)
 
 // Format date for display respecting current locale
 const formatTripDate = (dateStr: string) => {
@@ -97,7 +98,7 @@ watch(locale, () => {
 </script>
 
 <template>
-  <div class="container px-4 mx-auto pt-4">
+  <div class="container px-4 pt-4 mx-auto">
     <!-- Loading state -->
     <div v-if="loading && !trips.length" class="flex justify-center p-8">
       <span class="loading loading-spinner loading-lg"></span>
@@ -127,8 +128,7 @@ watch(locale, () => {
     <!-- Trips lists -->
     <div v-else>
       <!-- Upcoming trips -->
-      <div v-if="upcomingTrips.length" class="mb-10">
-        <h2 class="mb-4 text-xl font-bold text-primary">{{ t('trips.upcomingTrips') }}</h2>
+      <div v-if="upcomingTrips.length" class="mb-6">
         <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           <div v-for="trip in upcomingTrips" :key="trip.id"
             class="overflow-hidden transition-all duration-300 rounded-lg shadow-md cursor-pointer card bg-base-100 hover:shadow-xl hover:translate-y-[-3px]"
@@ -146,9 +146,21 @@ watch(locale, () => {
         </div>
       </div>
 
+      <!-- Toggle for past trips -->
+      <div v-if="pastTrips.length" class="flex justify-center my-6">
+        <button @click="showPastTrips = !showPastTrips" class="gap-2 btn btn-ghost">
+          <span>{{ showPastTrips ? t('trips.hidePastTrips') : t('trips.showPastTrips') }}</span>
+          <svg v-if="showPastTrips" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
+          </svg>
+          <svg v-else xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+      </div>
+
       <!-- Past trips -->
-      <div v-if="pastTrips.length">
-        <h2 class="mb-4 text-xl font-bold text-base-content/70">{{ t('trips.pastTrips') }}</h2>
+      <div v-if="pastTrips.length && showPastTrips" class="mb-6">
         <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           <div v-for="trip in pastTrips" :key="trip.id"
             class="overflow-hidden transition-all duration-300 rounded-lg shadow-md cursor-pointer card bg-base-100/80 hover:shadow-lg hover:bg-base-100"
@@ -202,7 +214,7 @@ watch(locale, () => {
     
     <!-- Floating Action Button for creating new trip -->
     <button 
-      class="btn btn-primary btn-circle shadow-lg fixed bottom-8 right-8 w-16 h-16 text-2xl z-10"
+      class="fixed z-10 w-16 h-16 text-2xl shadow-lg btn btn-primary btn-circle bottom-8 right-8"
       @click="openCreateTripModal"
       aria-label="Create new trip">
       <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">

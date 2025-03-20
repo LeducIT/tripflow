@@ -34,6 +34,8 @@
     "backToTrips": "Back to Trips",
     "upcomingTrips": "Upcoming Trips",
     "pastTrips": "Past Trips",
+    "showPastTrips": "Show Past Trips",
+    "hidePastTrips": "Hide Past Trips",
     "tripNotFound": "Trip not found or you do not have permission to view it."
   },
   "tripDetail": {
