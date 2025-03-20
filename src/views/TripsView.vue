@@ -7,7 +7,7 @@ import { formatDate, getDateClass } from '../utils/date'
 
 const { t, locale } = useI18n()
 const router = useRouter()
-const { trips, loading, error, pastTrips, upcomingTrips, fetchTrips, createTrip } = useTrips()
+const { trips, tripEndDates, loading, error, pastTrips, upcomingTrips, fetchTrips, createTrip } = useTrips()
 
 // New trip form state
 const showNewTripForm = ref(false)
@@ -18,6 +18,18 @@ const formError = ref('')
 // Format date for display respecting current locale
 const formatTripDate = (dateStr: string) => {
   return formatDate(dateStr, 'PPP', locale.value)
+}
+
+// Get the display date for a trip - prefer end event date, fall back to trip date
+const getTripDate = (trip: any) => {
+  const endDate = tripEndDates.value[trip.id]
+  return endDate || trip.date
+}
+
+// Get CSS class for date display
+const getTripDateClass = (trip: any) => {
+  const dateStr = getTripDate(trip)
+  return dateStr ? getDateClass(dateStr) : ''
 }
 
 // Create a new trip
@@ -144,7 +156,7 @@ watch(locale, () => {
             @click="goToTrip(trip.id)">
             <div class="card-body">
               <h3 class="card-title">{{ trip.title }}</h3>
-              <p v-if="trip.date" :class="getDateClass(trip.date)">{{ formatTripDate(trip.date) }}</p>
+              <p v-if="getTripDate(trip)" :class="getTripDateClass(trip)">{{ formatTripDate(getTripDate(trip)) }}</p>
             </div>
           </div>
         </div>
@@ -159,7 +171,7 @@ watch(locale, () => {
             @click="goToTrip(trip.id)">
             <div class="card-body">
               <h3 class="card-title">{{ trip.title }}</h3>
-              <p v-if="trip.date" :class="getDateClass(trip.date)">{{ formatTripDate(trip.date) }}</p>
+              <p v-if="getTripDate(trip)" :class="getTripDateClass(trip)">{{ formatTripDate(getTripDate(trip)) }}</p>
             </div>
           </div>
         </div>

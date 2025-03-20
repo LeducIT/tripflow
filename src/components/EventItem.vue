@@ -62,8 +62,12 @@ const saveStatusClass = computed(() => {
 
 // Computed values
 const eventTime = computed(() => {
-  if (!props.event.start_time) return ''
-  return formatTime(props.event.start_time, locale.value)
+  if (!props.event.start_time) return '';
+
+  // Create a date object from the start_time string
+  const date = new Date(props.event.start_time);
+  // Format the time based on locale
+  return formatTime(props.event.start_time, locale.value);
 })
 
 const eventDuration = computed(() => {
@@ -197,16 +201,16 @@ const confirmDelete = async () => {
                   d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
               </svg>
             </button>
-            <ul tabindex="0" class="dropdown-content menu p-2 shadow bg-base-200 rounded-box w-52">
+            <ul tabindex="0" class="dropdown-content z-[1] menu p-2 shadow bg-base-100 rounded-box w-52">
               <li>
-                <button @click="toggleEdit">
+                <a @click="toggleEdit">
                   {{ isEditing ? t('common.cancel') : t('common.edit') }}
-                </button>
+                </a>
               </li>
               <li>
-                <button class="text-error" @click="showDeleteConfirm = true">
+                <a @click="showDeleteConfirm = true" class="text-error">
                   {{ t('common.delete') }}
-                </button>
+                </a>
               </li>
             </ul>
           </div>

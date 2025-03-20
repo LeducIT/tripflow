@@ -75,13 +75,18 @@ const cancelNewEvent = () => {
 
 // Recalculate event times
 const recalculateEventTimes = async () => {
-  if (!trip.value || !events.value.length) return
+  if (!events.value.length) return
 
   // Calculate updated events based on durations
-  const updatedEvents = calculateEventTimes(
-    trip.value.date,
-    events.value
-  )
+  const updatedEvents = calculateEventTimes(events.value)
+
+  // Apply the calculated start times to our local events array for display
+  updatedEvents.forEach(updatedEvent => {
+    const existingEvent = events.value.find(e => e.id === updatedEvent.id)
+    if (existingEvent) {
+      existingEvent.start_time = updatedEvent.start_time
+    }
+  })
 
   // In Phase 6, we would save these updated times to the database
   // For now, we're just updating the local state for display purposes

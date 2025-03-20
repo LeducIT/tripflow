@@ -3,6 +3,7 @@ import supabase from '../supabase'
 import { EventType } from '../types'
 import type { TripEvent, TripEventCreate, TripEventUpdate } from '../types'
 import { useAuth } from './auth'
+import { calculateEventTimes } from '../utils/time'
 
 // State
 const events = ref<TripEvent[]>([])
@@ -80,6 +81,8 @@ export function useEvents() {
       });
 
       console.log('Transformed data:', transformedData)
+
+      // Store the events
       events.value = transformedData || []
 
       // Check for existing start and end events
@@ -93,10 +96,6 @@ export function useEvents() {
       if (!hasStartEvent) {
         console.log('No start event found, creating default start event')
         await createDefaultEvent(tripId, 'start')
-      } else if (startEvent.value && startEvent.value.start_time === null) {
-        // Update existing start event with start_time if it's null
-        console.log('Start event exists but has null start_time, updating it')
-        await updateEventStartTime(startEvent.value.id, 'start');
       }
 
       if (!hasEndEvent) {
@@ -108,7 +107,20 @@ export function useEvents() {
         await updateEventStartTime(endEvent.value.id, 'end');
       }
 
-      return transformedData
+      // Calculate all event times based on the end event
+      if (events.value.length > 0) {
+        const calculatedEvents = calculateEventTimes(events.value);
+
+        // Update local state with calculated times
+        calculatedEvents.forEach(calculatedEvent => {
+          const existingEvent = events.value.find(e => e.id === calculatedEvent.id);
+          if (existingEvent) {
+            existingEvent.start_time = calculatedEvent.start_time;
+          }
+        });
+      }
+
+      return events.value;
     } catch (err) {
       console.error('Error fetching events:', err)
       error.value = err as Error
@@ -119,24 +131,27 @@ export function useEvents() {
     }
   }
 
-  // Update start_time for an existing event
+  // Update start_time for an existing event (only for end events)
   async function updateEventStartTime(eventId: string, type: 'start' | 'end') {
+    // Only update end events, start events should not have a start_time
+    if (type === 'start') {
+      console.log('Skipping start_time update for start event - these should not have a start_time')
+      return true
+    }
+
     try {
       // Get current date
       const now = new Date()
       const tomorrow = new Date(now)
       tomorrow.setDate(tomorrow.getDate() + 1)
 
-      // Set default times
-      const startTime = new Date(now)
-      startTime.setHours(10, 0, 0, 0) // 10:00 AM today
-
+      // Set default time for end event
       const endTime = new Date(tomorrow)
       endTime.setHours(15, 0, 0, 0) // 3:00 PM tomorrow
 
-      const start_time = type === 'start' ? startTime.toISOString() : endTime.toISOString()
+      const start_time = endTime.toISOString()
 
-      console.log(`Updating ${type} event ${eventId} with start_time: ${start_time}`)
+      console.log(`Updating end event ${eventId} with start_time: ${start_time}`)
 
       const { data, error: err } = await supabase
         .from('events')
@@ -146,11 +161,11 @@ export function useEvents() {
         .single()
 
       if (err) {
-        console.error(`Error updating ${type} event start_time:`, err)
+        console.error(`Error updating end event start_time:`, err)
         throw err
       }
 
-      console.log(`Updated ${type} event:`, data)
+      console.log(`Updated end event:`, data)
 
       // Update local state
       const index = events.value.findIndex(e => e.id === eventId)
@@ -163,7 +178,7 @@ export function useEvents() {
 
       return true
     } catch (err) {
-      console.error(`Error updating ${type} event start_time:`, err)
+      console.error(`Error updating end event start_time:`, err)
       return false
     }
   }
@@ -185,10 +200,7 @@ export function useEvents() {
       const tomorrow = new Date(now)
       tomorrow.setDate(tomorrow.getDate() + 1)
 
-      // Set default times
-      const startTime = new Date(now)
-      startTime.setHours(10, 0, 0, 0) // 10:00 AM today
-
+      // Set default time for end event only
       const endTime = new Date(tomorrow)
       endTime.setHours(15, 0, 0, 0) // 3:00 PM tomorrow
 
@@ -200,7 +212,8 @@ export function useEvents() {
         order_index,
         is_start: type === 'start',
         is_end: type === 'end',
-        start_time: type === 'start' ? startTime.toISOString() : endTime.toISOString()
+        // Only set start_time for end event
+        ...(type === 'end' ? { start_time: endTime.toISOString() } : {})
       }
 
       console.log('Inserting default event into database:', dbEvent)
