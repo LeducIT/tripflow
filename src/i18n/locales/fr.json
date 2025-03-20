@@ -29,7 +29,9 @@
     "tripDate": "Date du trajet",
     "deleteTrip": "Supprimer le trajet",
     "deleteTripConfirm": "Êtes-vous sûr de vouloir supprimer ce trajet ? Cette action ne peut pas être annulée.",
-    "backToTrips": "Retour aux trajets"
+    "backToTrips": "Retour aux trajets",
+    "upcoming": "Trajets à venir",
+    "past": "Trajets passés"
   },
   "tripDetail": {
     "tripDetails": "Détails du trajet",
@@ -43,6 +45,23 @@
     "destination": "Destination",
     "destinationTime": "Heure d'arrivée",
     "reorderEvents": "Glissez les événements pour les réorganiser"
+  },
+  "validation": {
+    "titleRequired": "Le titre du trajet est requis",
+    "dateRequired": "La date du trajet est requise",
+    "eventNameRequired": "Le nom de l'événement est requis",
+    "durationRequired": "La durée est requise",
+    "durationPositive": "La durée doit être un nombre positif"
+  },
+  "errors": {
+    "fetchTrips": "Échec du chargement des trajets. Veuillez réessayer.",
+    "createTrip": "Échec de la création du trajet. Veuillez réessayer.",
+    "updateTrip": "Échec de la mise à jour du trajet. Veuillez réessayer.",
+    "deleteTrip": "Échec de la suppression du trajet. Veuillez réessayer.",
+    "fetchEvents": "Échec du chargement des événements. Veuillez réessayer.",
+    "createEvent": "Échec de la création de l'événement. Veuillez réessayer.",
+    "updateEvent": "Échec de la mise à jour de l'événement. Veuillez réessayer.",
+    "deleteEvent": "Échec de la suppression de l'événement. Veuillez réessayer."
   },
   "notifications": {
     "saved": "Enregistré",
