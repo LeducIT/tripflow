@@ -101,33 +101,44 @@ const goBackToTrips = () => {
   router.push('/trips')
 }
 
-// Load trip data when on trip detail page - now coordinated with the view
-const loadTripIfNeeded = async () => {
-  if (isOnTripDetailPage.value && tripId.value) {
-    if (shouldReloadTrip(tripId.value)) {
-      // We only need to show the loading state - 
-      // the actual data loading will be handled by TripDetailView
-      shouldShowTrip.value = false
-      isTripLoading.value = true
-    } else {
-      // If trip is already loaded, just show it
-      shouldShowTrip.value = true
-      isTripLoading.value = false
-    }
-  }
-}
-
 // The main view handles fetching trip, we just need to know when it's ready
 watch(
   trip,
   (newTrip) => {
+    console.log('[AppHeader] Trip changed:', newTrip?.title)
+    // Once the trip is loaded, update our UI
     if (newTrip && isOnTripDetailPage.value) {
-      // Once the trip is loaded, update our UI
+      console.log('[AppHeader] Setting shouldShowTrip to true')
+      shouldShowTrip.value = true
+      isTripLoading.value = false
+    } else if (!newTrip && isOnTripDetailPage.value) {
+      console.log('[AppHeader] Trip is null, should be loading')
+      isTripLoading.value = true
+    }
+  },
+  { immediate: true } // This will ensure it runs once at the start
+)
+
+// Load trip data when on trip detail page - now coordinated with the view
+const loadTripIfNeeded = async () => {
+  if (isOnTripDetailPage.value && tripId.value) {
+    console.log('[AppHeader] Checking if trip needs to be reloaded for ID:', tripId.value)
+    if (shouldReloadTrip(tripId.value)) {
+      console.log('[AppHeader] Trip needs to be reloaded, showing loading state')
+      // We only need to show the loading state - 
+      // the actual data loading will be handled by TripDetailView
+      shouldShowTrip.value = false
+      isTripLoading.value = true
+    } else if (trip.value) {
+      console.log('[AppHeader] Trip already loaded, showing it:', trip.value.title)
+      // If trip is already loaded, just show it
       shouldShowTrip.value = true
       isTripLoading.value = false
     }
+  } else if (!isOnTripDetailPage.value) {
+    console.log('[AppHeader] Not on trip detail page')
   }
-)
+}
 
 // Reset editing state when route changes and update UI state
 watch(
@@ -184,13 +195,14 @@ onMounted(async () => {
           </div>
           <!-- Display mode for trip title or loading state -->
           <div v-else class="flex items-center gap-2 min-w-[150px]">
-            <!-- Always show a loader while loading - never show old trip data -->
-            <div v-if="isTripLoading || !shouldShowTrip" class="flex items-center h-8">
+            <!-- Loading state -->
+            <div v-if="isTripLoading" class="flex items-center h-8">
               <div class="mr-2 loading loading-spinner loading-sm"></div>
               <span class="sr-only">{{ t('common.loading') }}</span>
             </div>
-            <!-- Only show trip title once we have the new data and loading is complete -->
-            <template v-else-if="trip && shouldShowTrip">
+            
+            <!-- Trip title display -->
+            <template v-else-if="trip">
               <h1 class="text-xl font-bold">{{ trip.title }}</h1>
               <!-- Edit button only shown when trip is loaded -->
               <button @click="toggleEdit" class="btn btn-sm btn-ghost btn-circle">
@@ -218,6 +230,9 @@ onMounted(async () => {
                 </span>
               </div>
             </template>
+
+            <!-- Fallback if trip is not available but we're not loading either -->
+            <h1 v-else class="text-xl font-bold">{{ t('trips.tripNotFound') }}</h1>
           </div>
         </div>
         
