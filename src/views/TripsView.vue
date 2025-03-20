@@ -140,13 +140,18 @@ watch(locale, () => {
       <!-- Upcoming trips -->
       <div v-if="upcomingTrips.length" class="mb-10">
         <h2 class="mb-4 text-xl font-bold text-primary">{{ t('trips.upcomingTrips') }}</h2>
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           <div v-for="trip in upcomingTrips" :key="trip.id"
-            class="transition-shadow shadow-md cursor-pointer card bg-base-100 hover:shadow-lg"
+            class="overflow-hidden transition-all duration-300 rounded-lg shadow-md cursor-pointer card bg-base-100 hover:shadow-xl hover:translate-y-[-3px]"
             @click="goToTrip(trip.id)">
+            <div class="p-1 border-t-4 border-primary"></div>
             <div class="card-body">
-              <h3 class="text-center card-title">{{ trip.title }}</h3>
-              <p v-if="getTripDate(trip)" :class="getTripDateClass(trip)">{{ formatTripDate(getTripDate(trip)) }}</p>
+              <h3 class="justify-center text-center card-title">{{ trip.title }}</h3>
+              <div class="my-1 divider"></div>
+              <p v-if="getTripDate(trip)" 
+                 :class="[getTripDateClass(trip), 'text-sm font-medium text-center']">
+                {{ formatTripDate(getTripDate(trip)) }}
+              </p>
             </div>
           </div>
         </div>
@@ -155,13 +160,18 @@ watch(locale, () => {
       <!-- Past trips -->
       <div v-if="pastTrips.length">
         <h2 class="mb-4 text-xl font-bold text-base-content/70">{{ t('trips.pastTrips') }}</h2>
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           <div v-for="trip in pastTrips" :key="trip.id"
-            class="transition-shadow shadow-md cursor-pointer card bg-base-100 hover:shadow-lg"
+            class="overflow-hidden transition-all duration-300 rounded-lg shadow-md cursor-pointer card bg-base-100/80 hover:shadow-lg hover:bg-base-100"
             @click="goToTrip(trip.id)">
+            <div class="p-1 border-t-4 border-base-content/30"></div>
             <div class="card-body">
-              <h3 class="card-title">{{ trip.title }}</h3>
-              <p v-if="getTripDate(trip)" :class="getTripDateClass(trip)">{{ formatTripDate(getTripDate(trip)) }}</p>
+              <h3 class="justify-center text-center card-title text-base-content/70">{{ trip.title }}</h3>
+              <div class="my-1 divider"></div>
+              <p v-if="getTripDate(trip)" 
+                 :class="[getTripDateClass(trip), 'text-sm font-medium text-center text-base-content/70']">
+                {{ formatTripDate(getTripDate(trip)) }}
+              </p>
             </div>
           </div>
         </div>
