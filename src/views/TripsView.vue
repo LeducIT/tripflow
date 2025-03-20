@@ -97,9 +97,7 @@ watch(locale, () => {
 </script>
 
 <template>
-  <div class="container px-4 py-8 mx-auto">
-    <!-- Removed the My Trips heading since it's now in the header -->
-
+  <div class="container px-4 mx-auto pt-4">
     <!-- Loading state -->
     <div v-if="loading && !trips.length" class="flex justify-center p-8">
       <span class="loading loading-spinner loading-lg"></span>

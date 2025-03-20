@@ -120,13 +120,13 @@ watch(locale, () => {
 </script>
 
 <template>
-  <div class="container px-4 py-8 mx-auto">
-    <!-- Loading state -->
-    <div v-if="loading" class="flex justify-center p-8">
+  <div class="pt-4">
+    <!-- Loading indicator -->
+    <div v-if="loading && !trip" class="flex justify-center p-8">
       <span class="loading loading-spinner loading-lg"></span>
     </div>
 
-    <!-- Error state -->
+    <!-- Error message -->
     <div v-else-if="error" class="mb-6 alert alert-error">
       <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -139,12 +139,16 @@ watch(locale, () => {
     </div>
 
     <!-- Trip content -->
-    <div v-else-if="trip" class="fade-in">
-      <!-- Event timeline -->
-      <EventTimeline :tripId="tripId" :shouldFetchEvents="false" />
+    <div v-else-if="trip" class="container px-4 mx-auto fade-in">
+      <!-- Timeline Component -->
+      <EventTimeline 
+        :tripId="tripId" 
+        :trip="trip"
+        :key="tripId"
+      />
 
-      <!-- Delete confirmation modal -->
-      <dialog :open="showDeleteConfirm" class="modal modal-bottom sm:modal-middle">
+      <!-- Delete trip confirmation modal -->
+      <dialog class="modal" :open="showDeleteConfirm">
         <div class="modal-box">
           <h3 class="text-lg font-bold">{{ t('trips.deleteTrip') }}</h3>
           <p class="py-4">{{ t('trips.deleteTripConfirm') }}</p>
