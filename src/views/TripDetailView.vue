@@ -68,11 +68,25 @@ const toggleEdit = () => {
   }
 }
 
-// Handle title change (auto-save)
-const handleTitleChange = () => {
+// Save title changes
+const saveTitle = async () => {
   if (!trip.value || !editableTitle.value.trim()) return
 
+  // Set editing to false BEFORE updating to ensure smooth transition
+  isEditing.value = false
+
+  // Update the trip title - this will trigger save status changes
   updateTrip(trip.value.id, { title: editableTitle.value })
+}
+
+// Handle key press in title input
+const handleTitleKeydown = (event) => {
+  if (event.key === 'Enter') {
+    saveTitle()
+  } else if (event.key === 'Escape') {
+    isEditing.value = false
+    editableTitle.value = trip.value?.title || ''
+  }
 }
 
 // Confirm trip deletion
@@ -143,9 +157,44 @@ watch(locale, () => {
     <div v-else-if="trip">
       <!-- Trip header with actions -->
       <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
-        <h1 class="text-3xl font-bold mb-4 md:mb-0">{{ trip.title }}</h1>
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-2">
+            <!-- Editable title or display title with edit button -->
+            <div v-if="isEditing" class="flex items-center gap-2">
+              <input v-model="editableTitle" type="text" class="input input-bordered text-2xl font-bold"
+                @keydown="handleTitleKeydown" ref="titleInput" autofocus />
+              <button @click="saveTitle" class="btn btn-sm btn-primary">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                  stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                </svg>
+              </button>
+              <button @click="toggleEdit" class="btn btn-sm btn-ghost">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                  stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <h1 v-else class="text-3xl font-bold mb-0">{{ trip.title }}</h1>
 
-        <div class="flex items-center space-x-2">
+            <!-- Edit button (only shown when not editing) -->
+            <button v-if="!isEditing" @click="toggleEdit" class="btn btn-sm btn-ghost btn-circle">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Save indicator - now to the right of the title -->
+          <div v-if="saveStatus" class="flex items-center">
+            <span :class="saveStatusClass" class="text-sm font-medium">{{ saveStatusText }}</span>
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-2 mt-2 md:mt-0">
           <button class="btn btn-outline" @click="goBackToTrips">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24"
               stroke="currentColor">
@@ -167,24 +216,8 @@ watch(locale, () => {
 
       <!-- Trip content -->
       <div class="bg-base-100 rounded-box shadow-sm">
-        <!-- Trip details section -->
+        <!-- Event timeline -->
         <div class="p-6">
-          <!-- Title editor -->
-          <div class="form-control w-full mb-6">
-            <label class="label">
-              <span class="label-text">{{ t('tripDetail.tripName') }}</span>
-            </label>
-            <div class="flex items-center">
-              <input v-model="editableTitle" type="text" placeholder="Enter trip name"
-                class="input input-bordered w-full" @input="handleTitleChange" />
-            </div>
-            <!-- Save indicator -->
-            <div v-if="saveStatus" class="mt-2">
-              <span :class="saveStatusClass" class="text-sm">{{ saveStatusText }}</span>
-            </div>
-          </div>
-
-          <!-- Event timeline -->
           <EventTimeline :tripId="tripId" />
         </div>
       </div>

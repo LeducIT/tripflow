@@ -58,7 +58,9 @@
     "deleteEventConfirm": "Êtes-vous sûr de vouloir supprimer cet événement ? Cette action ne peut pas être annulée.",
     "reorderEvents": "Glissez les événements pour les réorganiser",
     "dragging": "Réorganisation des événements...",
-    "dateFromEndEvent": "Date basée sur la fin du trajet"
+    "dateFromEndEvent": "Date basée sur la fin du trajet",
+    "tripStartsAt": "Le voyage commence le",
+    "tripName": "Nom du voyage"
   },
   "validation": {
     "titleRequired": "Le titre du trajet est requis",
