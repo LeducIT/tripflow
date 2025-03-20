@@ -40,6 +40,10 @@ const showDeleteConfirm = ref<string | null>(null)
 const editableTitle = ref('')
 const editableDuration = ref<number | null>(null)
 
+// Modal references
+const newEventModalRef = ref<HTMLDialogElement | null>(null)
+const editEventModalRef = ref<HTMLDialogElement | null>(null)
+
 // Computed values
 const formattedTotalDuration = computed(() => {
   return formatDuration(totalDuration.value, locale.value)
@@ -53,6 +57,12 @@ const editEvent = (eventId: string) => {
   editingEventId.value = eventId
   editableTitle.value = event.title
   editableDuration.value = event.duration_minutes || null
+  
+  editEventModalRef.value?.showModal()
+}
+
+const closeEditEventModal = () => {
+  editEventModalRef.value?.close()
 }
 
 const saveEvent = async () => {
@@ -63,10 +73,8 @@ const saveEvent = async () => {
     duration_minutes: editableDuration.value || undefined
   })
 
-  // Reset edit state
-  editingEventId.value = null
-  editableTitle.value = ''
-  editableDuration.value = null
+  // Reset edit state and close modal
+  closeEditEventModal()
 
   // Recalculate event times
   await recalculateEventTimes()
@@ -78,6 +86,17 @@ const confirmDeleteEvent = async (eventId: string) => {
 
   // Recalculate event times after deletion
   await recalculateEventTimes()
+}
+
+// New event modal dialog
+const openNewEventModal = () => {
+  newEventTitle.value = ''
+  newEventDuration.value = 30
+  newEventModalRef.value?.showModal()
+}
+
+const closeNewEventModal = () => {
+  newEventModalRef.value?.close()
 }
 
 // Create new event
@@ -98,10 +117,8 @@ const createNewEvent = async () => {
 
   await createEvent(eventData)
 
-  // Reset form
-  newEventTitle.value = ''
-  newEventDuration.value = 30
-  showNewEventForm.value = false
+  // Close modal
+  closeNewEventModal()
 
   // Recalculate event times
   if (trip.value) {
@@ -111,9 +128,7 @@ const createNewEvent = async () => {
 
 // Cancel new event form
 const cancelNewEvent = () => {
-  showNewEventForm.value = false
-  newEventTitle.value = ''
-  newEventDuration.value = 30
+  closeNewEventModal()
 }
 
 // Recalculate event times
@@ -157,8 +172,6 @@ watch(locale, async () => {
 
 <template>
   <div class="mb-6">
-    <h2 class="mb-4 text-2xl font-bold">{{ t('tripDetail.events') }}</h2>
-
     <!-- Loading state -->
     <div v-if="loading" class="flex justify-center my-4">
       <div class="loading loading-spinner loading-lg"></div>
@@ -208,8 +221,6 @@ watch(locale, async () => {
         </div>
       </div>
 
-      <h3 class="pb-2 mb-4 text-xl font-bold border-b">{{ t('tripDetail.eventsList') }}</h3>
-
       <!-- DaisyUI Timeline component -->
       <div v-if="regularEvents.length > 0 || endEvent" class="my-6">
         <ul class="timeline timeline-vertical timeline-compact">
@@ -220,10 +231,10 @@ watch(locale, async () => {
               <div class="w-3 h-3 rounded-full bg-base-content"></div>
             </div>
             <div class="timeline-end timeline-box w-full md:w-[calc(100%-40px)]" :class="[
-              editingEventId === event.id ? 'bg-base-200' : 'bg-base-100 shadow-md hover:shadow-lg transition-all'
+              'bg-base-100 shadow-md hover:shadow-lg transition-all'
             ]">
-              <!-- View mode -->
-              <div v-if="editingEventId !== event.id">
+              <!-- Event content -->
+              <div>
                 <div class="flex flex-wrap items-center gap-2">
                   <!-- Date/time badge -->
                   <div class="px-4 py-2 text-sm font-medium badge badge-lg bg-primary/10 text-primary border-primary">
@@ -252,34 +263,6 @@ watch(locale, async () => {
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                     </svg>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Edit mode -->
-              <div v-else class="p-2">
-                <div class="mb-2 form-control">
-                  <label class="label">
-                    <span class="font-medium label-text">{{ t('tripDetail.eventName') }}</span>
-                  </label>
-                  <input v-model="editableTitle" type="text" class="w-full input input-bordered focus:border-primary" />
-                </div>
-
-                <div class="mb-2 form-control">
-                  <label class="label">
-                    <span class="font-medium label-text">{{ t('tripDetail.duration') }}</span>
-                    <span class="label-text-alt">{{ formatDuration(editableDuration, locale) }}</span>
-                  </label>
-                  <input v-model.number="editableDuration" type="range" min="5" max="480" step="5"
-                    class="range range-primary" />
-                </div>
-
-                <div class="flex justify-end gap-2 mt-4">
-                  <button class="btn btn-sm btn-ghost" @click="editingEventId = null">
-                    {{ t('common.cancel') }}
-                  </button>
-                  <button class="btn btn-sm btn-primary" @click="saveEvent">
-                    {{ t('common.save') }}
                   </button>
                 </div>
               </div>
@@ -320,9 +303,9 @@ watch(locale, async () => {
       </div>
 
       <!-- Add event button -->
-      <div v-if="!showNewEventForm" class="flex justify-center mt-6">
+      <div class="flex justify-center mt-6">
         <button class="gap-2 px-6 transition-all shadow-md btn btn-primary hover:shadow-lg"
-          @click="showNewEventForm = true">
+          @click="openNewEventModal">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
           </svg>
@@ -330,38 +313,75 @@ watch(locale, async () => {
         </button>
       </div>
 
-      <!-- New event form -->
-      <div v-if="showNewEventForm" class="p-5 mt-6 border shadow-md card bg-base-200 border-base-300 rounded-xl">
-        <h3 class="pb-2 mb-4 text-lg font-bold border-b">{{ t('tripDetail.addEvent') }}</h3>
+      <!-- New event modal dialog -->
+      <dialog ref="newEventModalRef" class="modal">
+        <div class="modal-box">
+          <h3 class="text-lg font-bold">{{ t('tripDetail.addEvent') }}</h3>
+          
+          <div class="py-4">
+            <div class="mb-4 form-control">
+              <input v-model="newEventTitle" type="text" class="w-full input input-bordered focus:border-primary"
+                placeholder="Event name" autofocus />
+            </div>
 
-        <div class="mb-4 form-control">
-          <label class="label">
-            <span class="font-medium label-text">{{ t('tripDetail.eventName') }}</span>
-          </label>
-          <input v-model="newEventTitle" type="text" class="w-full input input-bordered focus:border-primary"
-            placeholder="Event name" />
-        </div>
+            <div class="mb-4 form-control">
+              <label class="label">
+                <span class="font-medium label-text">{{ t('tripDetail.eventDuration') }}</span>
+                <span class="label-text-alt">{{ formatDuration(newEventDuration, locale) }}</span>
+              </label>
+              <input v-model.number="newEventDuration" type="range" min="5" max="480" step="5"
+                class="range range-primary" />
+            </div>
+          </div>
 
-        <div class="mb-4 form-control">
-          <label class="label">
-            <span class="font-medium label-text">{{ t('tripDetail.eventDuration') }}</span>
-          </label>
-          <div class="flex items-center">
-            <input v-model.number="newEventDuration" type="number" min="1"
-              class="w-full input input-bordered focus:border-primary" />
-            <span class="ml-3 text-sm text-base-content/70">{{ t('tripDetail.durationMinutes') }}</span>
+          <div class="modal-action">
+            <button class="btn btn-ghost" @click="closeNewEventModal">
+              {{ t('common.cancel') }}
+            </button>
+            <button class="btn btn-primary" @click="createNewEvent">
+              {{ t('common.add') }}
+            </button>
           </div>
         </div>
+        <form method="dialog" class="modal-backdrop" @click="closeNewEventModal">
+          <button>close</button>
+        </form>
+      </dialog>
 
-        <div class="flex justify-end gap-2 mt-4">
-          <button class="transition-colors btn btn-ghost hover:bg-base-300" @click="cancelNewEvent">
-            {{ t('common.cancel') }}
-          </button>
-          <button class="shadow-sm btn btn-primary" @click="createNewEvent">
-            {{ t('common.add') }}
-          </button>
+      <!-- Edit event modal dialog -->
+      <dialog ref="editEventModalRef" class="modal">
+        <div class="modal-box">
+          <h3 class="text-lg font-bold">{{ t('tripDetail.editEvent') }}</h3>
+          
+          <div class="py-4">
+            <div class="mb-4 form-control">
+              <input v-model="editableTitle" type="text" class="w-full input input-bordered focus:border-primary"
+                placeholder="Event name" autofocus />
+            </div>
+
+            <div class="mb-4 form-control">
+              <label class="label">
+                <span class="font-medium label-text">{{ t('tripDetail.duration') }}</span>
+                <span class="label-text-alt">{{ formatDuration(editableDuration, locale) }}</span>
+              </label>
+              <input v-model.number="editableDuration" type="range" min="5" max="480" step="5"
+                class="range range-primary" />
+            </div>
+          </div>
+
+          <div class="modal-action">
+            <button class="btn btn-ghost" @click="closeEditEventModal">
+              {{ t('common.cancel') }}
+            </button>
+            <button class="btn btn-primary" @click="saveEvent">
+              {{ t('common.save') }}
+            </button>
+          </div>
         </div>
-      </div>
+        <form method="dialog" class="modal-backdrop" @click="closeEditEventModal">
+          <button>close</button>
+        </form>
+      </dialog>
 
       <!-- Delete confirmation dialog -->
       <dialog :open="!!showDeleteConfirm" class="modal">
@@ -391,8 +411,12 @@ watch(locale, async () => {
 }
 
 /* Make the timeline boxes take up most of the width but leave room for the line */
-.timeline-compact .timeline-end {
-  @apply w-full md:w-[calc(100%-40px)];
+.timeline-compact {
+  @apply !ml-1;
+  
+  .timeline-end {
+    @apply w-[calc(100%-1rem)] ml-4;
+  }
 }
 
 /* Remove the timeline-start completely from the compact timeline */
