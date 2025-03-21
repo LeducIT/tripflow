@@ -534,6 +534,9 @@ const onDragEnd = (event: any) => {
             ghost-class="ghost-card"
             chosen-class="chosen-card"
             drag-class="dragging-card"
+            :auto-scroll-enabled="true"
+            :scroll-sensitivity="80"
+            :scroll-speed="15"
             @start="onDragStart"
             @end="onDragEnd"
           >
