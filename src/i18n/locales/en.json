@@ -76,7 +76,8 @@
     "editEndDate": "Edit End Date & Time",
     "endDate": "End Date",
     "endTime": "End Time",
-    "leaveEmptyForDefault": "Leave empty to use default name"
+    "leaveEmptyForDefault": "Leave empty to use default name",
+    "mobileDragInstructions": "Hold and drag the ☰ icon to reorder events"
   },
   "validation": {
     "titleRequired": "Trip title is required",

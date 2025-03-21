@@ -7,7 +7,8 @@ import { useTrip } from '../stores/trip'
 import { calculateEventTimes, formatDuration, formatTime } from '../utils/time'
 import { EventType } from '../types'
 import type { TripEventCreate, TripEvent } from '../types'
-// Removed drag and drop import
+// Import Vue.Draggable
+import draggable from 'vuedraggable'
 
 const props = defineProps<{
   tripId: string,
@@ -141,25 +142,55 @@ const setEventSavingStatus = (eventId: string, status: 'saving' | 'saved' | null
   }
 }
 
-// Function to handle drop event (placeholder for future implementation)
-const onDrop = (dropResult: { removedIndex: number; addedIndex: number }) => {
-  // This will be implemented again later
-  console.log('Drag and drop will be implemented later', dropResult)
+// Function to handle drop event (now using Vue.Draggable)
+const onDragEnd = (event: any) => {
+  // Only update if the item actually moved
+  if (event.oldIndex !== event.newIndex) {
+    // Get the array of event IDs in the new order
+    const orderedIds = regularEvents.value.map(event => event.id)
+    
+    // Find the range of events that were affected by the reordering
+    const startIdx = Math.min(event.oldIndex, event.newIndex)
+    const endIdx = Math.max(event.oldIndex, event.newIndex)
+    
+    // Set saving status for affected events
+    regularEvents.value.slice(startIdx, endIdx + 1).forEach(event => {
+      setEventSavingStatus(event.id, 'saving')
+    })
+    
+    // Update the order in the store
+    handleReorder(orderedIds)
+  }
 }
 
-// Handle drag start (placeholder for future implementation)
+// Track drag state
+const isDragging = ref(false)
+
+// Handle drag start
 const onDragStart = () => {
-  // This will be implemented again later
-  console.log('Drag start will be implemented later')
+  isDragging.value = true
 }
 
-// Handle reordering after drop (placeholder for future implementation)
+// Handle reordering after drop
 const handleReorder = async (orderedIds: string[]) => {
-  // This will be implemented again later
-  console.log('Reordering will be implemented later', orderedIds)
+  // Call the reorderEvents function from the store
+  const success = await reorderEvents(orderedIds)
   
-  // Placeholder to keep TypeScript happy
-  return true
+  // Update saving status based on result
+  if (success) {
+    // Only update status for events that are currently marked as 'saving'
+    orderedIds.forEach(id => {
+      if (eventSavingStatus.value.get(id) === 'saving') {
+        setEventSavingStatus(id, 'saved')
+      }
+    })
+  }
+  
+  // Recalculate event times after reordering
+  await recalculateEventTimes()
+  
+  // Reset drag state
+  isDragging.value = false
 }
 
 // Update the saveEvent function to track individual event saving status
@@ -452,70 +483,84 @@ const saveEndEvent = async () => {
       <template v-if="displayEvents.length > 0">
         <!-- Cards instead of timeline -->
         <div class="my-4 event-cards">
-          <!-- Regular event cards -->
-          <div v-for="(event, index) in regularEvents" :key="event.id" class="mb-4">
-            <div class="transition-all shadow-md card bg-base-100 hover:shadow-lg">
-              <div class="p-0 card-body">
-                <!-- Event content -->
-                <div class="relative">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <!-- Date/time badge -->
-                    <div class="px-4 py-2 text-sm font-medium badge badge-lg bg-primary/10 text-primary border-primary">
-                      {{ formatTime(event.start_time, locale) }}
-                    </div>
-                    <!-- Duration badge for regular events -->
-                    <div v-if="event.duration_minutes"
-                      class="px-4 py-2 text-sm font-medium badge badge-lg bg-secondary/10 text-secondary border-secondary">
-                      {{ formatDuration(event.duration_minutes, locale) }}
-                    </div>
-                  </div>
-                  
-                  <!-- Title with saving indicator -->
-                  <div class="flex items-center mt-2">
-                    <h3 class="text-lg font-bold text-left">{{ event.title }}</h3>
-                    
-                    <!-- Subtle saving indicator next to title - text hidden on mobile -->
-                    <span v-if="eventSavingStatus.get(event.id) === 'saving'" class="flex items-center ml-2 text-xs text-info">
-                      <span class="mr-1 loading loading-spinner loading-xs"></span>
-                      <span class="hidden sm:inline">{{ t('notifications.saving') }}</span>
-                    </span>
-                    <span v-else-if="eventSavingStatus.get(event.id) === 'saved'" class="flex items-center ml-2 text-xs text-success">
-                      <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                      </svg>
-                      <span class="hidden sm:inline">{{ t('notifications.saved') }}</span>
-                    </span>
-                  </div>
+          <!-- Regular event cards with draggable -->
+          <draggable 
+            v-model="regularEvents" 
+            item-key="id"
+            :animation="200"
+            handle=".drag-handle"
+            ghost-class="ghost-card"
+            chosen-class="chosen-card"
+            drag-class="dragging-card"
+            @start="onDragStart"
+            @end="onDragEnd"
+          >
+            <template #item="{ element: event, index }">
+              <div class="mb-4">
+                <div class="transition-all shadow-md card bg-base-100 hover:shadow-lg">
+                  <div class="p-0 card-body">
+                    <!-- Event content -->
+                    <div class="relative">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <!-- Date/time badge -->
+                        <div class="px-4 py-2 text-sm font-medium badge badge-lg bg-primary/10 text-primary border-primary">
+                          {{ formatTime(event.start_time, locale) }}
+                        </div>
+                        <!-- Duration badge for regular events -->
+                        <div v-if="event.duration_minutes"
+                          class="px-4 py-2 text-sm font-medium badge badge-lg bg-secondary/10 text-secondary border-secondary">
+                          {{ formatDuration(event.duration_minutes, locale) }}
+                        </div>
+                      </div>
+                      
+                      <!-- Title with saving indicator -->
+                      <div class="flex items-center mt-2">
+                        <h3 class="text-lg font-bold text-left">{{ event.title }}</h3>
+                        
+                        <!-- Subtle saving indicator next to title - text hidden on mobile -->
+                        <span v-if="eventSavingStatus.get(event.id) === 'saving'" class="flex items-center ml-2 text-xs text-info">
+                          <span class="mr-1 loading loading-spinner loading-xs"></span>
+                          <span class="hidden sm:inline">{{ t('notifications.saving') }}</span>
+                        </span>
+                        <span v-else-if="eventSavingStatus.get(event.id) === 'saved'" class="flex items-center ml-2 text-xs text-success">
+                          <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                          </svg>
+                          <span class="hidden sm:inline">{{ t('notifications.saved') }}</span>
+                        </span>
+                      </div>
 
-                  <!-- Action buttons -->
-                  <div class="flex justify-end gap-2 mt-3">
-                    <button class="btn btn-sm btn-ghost" @click="showDeleteConfirm = event.id">
-                      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
-                    </button>
-                    <button class="btn btn-sm btn-ghost" @click="editEvent(event.id)">
-                      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                      </svg>
-                    </button>
-                    <!-- Keep drag handle but disabled for now -->
-                    <button class="btn btn-sm btn-ghost" disabled>
-                      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M4 8h16M4 16h16" />
-                      </svg>
-                    </button>
+                      <!-- Action buttons -->
+                      <div class="flex justify-end gap-2 mt-3">
+                        <button class="btn btn-sm btn-ghost" @click="showDeleteConfirm = event.id">
+                          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
+                        <button class="btn btn-sm btn-ghost" @click="editEvent(event.id)">
+                          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                          </svg>
+                        </button>
+                        <!-- Drag handle - enabled now -->
+                        <button class="btn btn-sm btn-ghost drag-handle touch-manipulation cursor-grab active:cursor-grabbing">
+                          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M4 8h16M4 16h16" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
+            </template>
+          </draggable>
           
           <!-- End event card - fixed at the end -->
           <div v-if="displayEvents.find(e => e.id === 'end-virtual-event')" class="mb-4">
@@ -757,5 +802,46 @@ const saveEndEvent = async () => {
 
 .card:hover {
   transform: translateY(-2px);
+}
+
+/* Drag handle styling */
+.drag-handle {
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  min-height: 40px;
+  min-width: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+/* Ghost classes for draggable */
+.ghost-card {
+  opacity: 0.5;
+  background: var(--b2, hsl(var(--b2)));
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+}
+
+.chosen-card {
+  box-shadow: 0 0 15px rgba(0, 0, 0, 0.3);
+  z-index: 10;
+  transform: scale(1.01);
+}
+
+.dragging-card {
+  opacity: 0.8;
+}
+
+/* Mobile responsive touch handling */
+@media (max-width: 768px) {
+  .drag-handle {
+    padding: 0.5rem;
+  }
 }
 </style>

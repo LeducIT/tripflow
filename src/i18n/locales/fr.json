@@ -77,7 +77,8 @@
     "editEndDate": "Modifier la date et l'heure de fin",
     "endDate": "Date de fin",
     "endTime": "Heure de fin",
-    "leaveEmptyForDefault": "Laissez vide pour utiliser le nom par défaut"
+    "leaveEmptyForDefault": "Laissez vide pour utiliser le nom par défaut",
+    "mobileDragInstructions": "Maintenez et faites glisser l'icône ☰ pour réorganiser les événements"
   },
   "validation": {
     "titleRequired": "Le titre du trajet est requis",
