@@ -55,6 +55,12 @@ const editableEndTime = ref('')
 const editableEndEventName = ref('') // New variable for end event name
 const endEventModalRef = ref<HTMLDialogElement | null>(null)
 
+// Loading states for buttons
+const isAddingEvent = ref(false)
+const isSavingEvent = ref(false)
+const isDeletingEvent = ref(false)
+const isSavingEndEvent = ref(false)
+
 // Computed values
 const formattedTotalDuration = computed(() => {
   return formatDuration(totalDuration.value, locale.value)
@@ -208,33 +214,49 @@ const handleReorder = async (orderedIds: string[]) => {
 const saveEvent = async () => {
   if (!editingEventId.value || !editableTitle.value.trim()) return
 
+  // Set loading state for save button
+  isSavingEvent.value = true
+  
   // Set saving status
   setEventSavingStatus(editingEventId.value, 'saving')
 
-  const success = await updateEvent(editingEventId.value, {
-    title: editableTitle.value,
-    duration_minutes: editableDuration.value || undefined
-  })
+  try {
+    const success = await updateEvent(editingEventId.value, {
+      title: editableTitle.value,
+      duration_minutes: editableDuration.value || undefined
+    })
 
-  // Update status based on result
-  if (success) {
-    setEventSavingStatus(editingEventId.value, 'saved')
+    // Update status based on result
+    if (success) {
+      setEventSavingStatus(editingEventId.value, 'saved')
+    }
+
+    // Reset edit state and close modal
+    closeEditEventModal()
+
+    // Recalculate event times
+    await recalculateEventTimes()
+  } finally {
+    // Reset loading state
+    isSavingEvent.value = false
   }
-
-  // Reset edit state and close modal
-  closeEditEventModal()
-
-  // Recalculate event times
-  await recalculateEventTimes()
 }
 
 // Restore the confirmDeleteEvent function
 const confirmDeleteEvent = async (eventId: string) => {
-  await deleteEvent(eventId)
-  showDeleteConfirm.value = null
+  // Set loading state for delete button
+  isDeletingEvent.value = true
 
-  // Recalculate event times after deletion
-  await recalculateEventTimes()
+  try {
+    await deleteEvent(eventId)
+    showDeleteConfirm.value = null
+
+    // Recalculate event times after deletion
+    await recalculateEventTimes()
+  } finally {
+    // Reset loading state
+    isDeletingEvent.value = false
+  }
 }
 
 // New event modal dialog
@@ -256,6 +278,9 @@ const createNewEvent = async () => {
   }
 
   if (!trip.value) return
+  
+  // Set loading state for add button
+  isAddingEvent.value = true
 
   // Set order_index to 0 to place the new event at the top
   const newOrderIndex = 0
@@ -269,15 +294,20 @@ const createNewEvent = async () => {
     order_index: newOrderIndex
   }
 
-  // Create the new event
-  await createEvent(eventData)
+  try {
+    // Create the new event
+    await createEvent(eventData)
 
-  // Close modal
-  closeNewEventModal()
+    // Close modal
+    closeNewEventModal()
 
-  // Recalculate event times
-  if (trip.value) {
-    await recalculateEventTimes()
+    // Recalculate event times
+    if (trip.value) {
+      await recalculateEventTimes()
+    }
+  } finally {
+    // Reset loading state
+    isAddingEvent.value = false
   }
 }
 
@@ -400,6 +430,9 @@ const closeEndEventModal = () => {
 const saveEndEvent = async () => {
   if (!trip.value) return
   
+  // Set loading state
+  isSavingEndEvent.value = true
+  
   // Set saving status for the end event
   setEventSavingStatus('end-virtual-event', 'saving')
   
@@ -432,6 +465,9 @@ const saveEndEvent = async () => {
     closeEndEventModal()
   } catch (err) {
     console.error('Error updating end date:', err)
+  } finally {
+    // Reset loading state
+    isSavingEndEvent.value = false
   }
 }
 
@@ -681,10 +717,11 @@ const onDragEnd = (event: any) => {
           </div>
 
           <div class="modal-action">
-            <button class="btn btn-ghost" @click="closeNewEventModal">
+            <button class="btn btn-ghost" @click="closeNewEventModal" :disabled="isAddingEvent">
               {{ t('common.cancel') }}
             </button>
-            <button class="btn btn-primary" @click="createNewEvent">
+            <button class="btn btn-primary" @click="createNewEvent" :disabled="isAddingEvent">
+              <span v-if="isAddingEvent" class="mr-2 loading loading-spinner loading-xs"></span>
               {{ t('common.add') }}
             </button>
           </div>
@@ -716,10 +753,11 @@ const onDragEnd = (event: any) => {
           </div>
 
           <div class="modal-action">
-            <button class="btn btn-ghost" @click="closeEditEventModal">
+            <button class="btn btn-ghost" @click="closeEditEventModal" :disabled="isSavingEvent">
               {{ t('common.cancel') }}
             </button>
-            <button class="btn btn-primary" @click="saveEvent">
+            <button class="btn btn-primary" @click="saveEvent" :disabled="isSavingEvent">
+              <span v-if="isSavingEvent" class="mr-2 loading loading-spinner loading-xs"></span>
               {{ t('common.save') }}
             </button>
           </div>
@@ -735,10 +773,11 @@ const onDragEnd = (event: any) => {
           <h3 class="text-lg font-bold">{{ t('tripDetail.deleteEvent') }}</h3>
           <p class="py-4">{{ t('tripDetail.deleteEventConfirm') }}</p>
           <div class="modal-action">
-            <button class="btn btn-ghost" @click="showDeleteConfirm = null">
+            <button class="btn btn-ghost" @click="showDeleteConfirm = null" :disabled="isDeletingEvent">
               {{ t('common.cancel') }}
             </button>
-            <button class="btn btn-error" @click="showDeleteConfirm && confirmDeleteEvent(showDeleteConfirm)">
+            <button class="btn btn-error" @click="showDeleteConfirm && confirmDeleteEvent(showDeleteConfirm)" :disabled="isDeletingEvent">
+              <span v-if="isDeletingEvent" class="mr-2 loading loading-spinner loading-xs"></span>
               {{ t('common.delete') }}
             </button>
           </div>
@@ -785,10 +824,11 @@ const onDragEnd = (event: any) => {
           </div>
 
           <div class="modal-action">
-            <button class="btn btn-ghost" @click="closeEndEventModal">
+            <button class="btn btn-ghost" @click="closeEndEventModal" :disabled="isSavingEndEvent">
               {{ t('common.cancel') }}
             </button>
-            <button class="btn btn-primary" @click="saveEndEvent">
+            <button class="btn btn-primary" @click="saveEndEvent" :disabled="isSavingEndEvent">
+              <span v-if="isSavingEndEvent" class="mr-2 loading loading-spinner loading-xs"></span>
               {{ t('common.save') }}
             </button>
           </div>
