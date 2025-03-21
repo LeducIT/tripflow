@@ -75,7 +75,8 @@
     "startTimeInfo": "Calculated based on events",
     "editEndDate": "Edit End Date & Time",
     "endDate": "End Date",
-    "endTime": "End Time"
+    "endTime": "End Time",
+    "leaveEmptyForDefault": "Leave empty to use default name"
   },
   "validation": {
     "titleRequired": "Trip title is required",

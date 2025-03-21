@@ -51,6 +51,7 @@ const editEventModalRef = ref<HTMLDialogElement | null>(null)
 const editingEndEvent = ref(false)
 const editableEndDate = ref('')
 const editableEndTime = ref('')
+const editableEndEventName = ref('') // New variable for end event name
 const endEventModalRef = ref<HTMLDialogElement | null>(null)
 
 // Computed values
@@ -88,7 +89,7 @@ const displayEvents = computed(() => {
     const endEvent: TripEvent = {
       id: 'end-virtual-event', // Virtual ID that won't conflict with actual events
       trip_id: props.tripId,
-      title: t('tripDetail.endEvent'),
+      title: trip.value.end_event_name || t('tripDetail.endEvent'), // Use custom name if available
       type: EventType.REGULAR, // We use REGULAR type since we've removed the special types
       duration_minutes: 0,
       order_index: 1000, // High order_index to ensure it comes last
@@ -390,6 +391,9 @@ const editEndEvent = () => {
   const minutes = String(endDate.getMinutes()).padStart(2, '0')
   editableEndTime.value = `${hours}:${minutes}`
   
+  // Initialize name field with current end event name or empty string
+  editableEndEventName.value = trip.value.end_event_name || ''
+  
   // Show the modal
   endEventModalRef.value?.showModal()
 }
@@ -413,9 +417,13 @@ const saveEndEvent = async () => {
     // Create a new date with the selected date and time
     const newEndDate = new Date(year, month - 1, day, hours, minutes)
     
-    // Update the trip end date
+    // Get the name (trim and set to undefined if empty to save space in DB)
+    const endEventName = editableEndEventName.value.trim() || undefined
+    
+    // Update the trip end date and name
     const success = await updateTrip(trip.value.id, {
-      end_date: newEndDate.toISOString()
+      end_date: newEndDate.toISOString(),
+      end_event_name: endEventName
     })
     
     if (success) {
@@ -589,7 +597,7 @@ const saveEndEvent = async () => {
                     
                     <!-- Title with saving indicator -->
                     <div class="flex items-center mt-2">
-                      <h3 class="text-lg font-bold text-left">{{ t('tripDetail.endEvent') }}</h3>
+                      <h3 class="text-lg font-bold text-left">{{ displayEvents.find(e => e.id === 'end-virtual-event')?.title }}</h3>
                       
                       <!-- Subtle saving indicator next to title - text hidden on mobile -->
                       <span v-if="eventSavingStatus.get('end-virtual-event') === 'saving'" class="flex items-center ml-2 text-xs text-info">
@@ -681,9 +689,9 @@ const saveEndEvent = async () => {
 
             <div class="mb-4 form-control">
               <label class="label">
-                <span class="font-medium label-text">{{ t('tripDetail.duration') }}</span>
                 <span class="label-text-alt">{{ formatDuration(editableDuration, locale) }}</span>
               </label>
+              <br>
               <input v-model.number="editableDuration" type="range" min="5" max="480" step="5"
                 class="range range-primary" />
             </div>
@@ -728,6 +736,16 @@ const saveEndEvent = async () => {
           <h3 class="text-lg font-bold">{{ t('tripDetail.editEndDate') }}</h3>
           
           <div class="py-4">
+            <!-- Event name -->
+            <div class="mb-4 form-control">
+              <input 
+                v-model="editableEndEventName" 
+                type="text" 
+                class="w-full input input-bordered focus:border-primary"
+                :placeholder="t('tripDetail.endEvent')"
+              />
+            </div>
+          
             <!-- Date picker -->
             <div class="mb-4 form-control">
               <input 

@@ -4,10 +4,11 @@ export interface Trip {
   user_id: string
   title: string
   end_date?: string  // Trip end date and time
+  end_event_name?: string  // Custom name for the end event (if null, use translated default)
   created_at: string
 }
 
-export type TripUpdate = Partial<Pick<Trip, 'title' | 'end_date'>>
+export type TripUpdate = Partial<Pick<Trip, 'title' | 'end_date' | 'end_event_name'>>
 
 export enum EventType {
   REGULAR = 'regular'
