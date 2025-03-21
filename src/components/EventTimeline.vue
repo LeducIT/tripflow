@@ -142,26 +142,20 @@ const setEventSavingStatus = (eventId: string, status: 'saving' | 'saved' | null
   }
 }
 
-// Function to handle drop event (now using Vue.Draggable)
-const onDragEnd = (event: any) => {
-  // Only update if the item actually moved
-  if (event.oldIndex !== event.newIndex) {
-    // Get the array of event IDs in the new order
-    const orderedIds = regularEvents.value.map(event => event.id)
-    
-    // Find the range of events that were affected by the reordering
-    const startIdx = Math.min(event.oldIndex, event.newIndex)
-    const endIdx = Math.max(event.oldIndex, event.newIndex)
-    
-    // Set saving status for affected events
-    regularEvents.value.slice(startIdx, endIdx + 1).forEach(event => {
-      setEventSavingStatus(event.id, 'saving')
-    })
-    
-    // Update the order in the store
-    handleReorder(orderedIds)
+// Add a local copy of the events for draggable to work with
+const localEvents = ref<TripEvent[]>([])
+
+// Update localEvents whenever regularEvents changes (except during drag)
+watch(regularEvents, (newEvents) => {
+  if (!isDragging.value) {
+    localEvents.value = [...newEvents]
   }
-}
+}, { deep: true })
+
+// Initialize local events on component mount
+onMounted(() => {
+  localEvents.value = [...regularEvents.value]
+})
 
 // Track drag state
 const isDragging = ref(false)
@@ -173,24 +167,41 @@ const onDragStart = () => {
 
 // Handle reordering after drop
 const handleReorder = async (orderedIds: string[]) => {
-  // Call the reorderEvents function from the store
-  const success = await reorderEvents(orderedIds)
-  
-  // Update saving status based on result
-  if (success) {
-    // Only update status for events that are currently marked as 'saving'
+  try {
+    // Call the reorderEvents function from the store
+    const success = await reorderEvents(orderedIds)
+    
+    // Update saving status based on result
+    if (success) {
+      // Only update status for events that are currently marked as 'saving'
+      orderedIds.forEach(id => {
+        if (eventSavingStatus.value.get(id) === 'saving') {
+          setEventSavingStatus(id, 'saved')
+        }
+      })
+      
+      // Recalculate event times after reordering
+      await recalculateEventTimes()
+    } else {
+      // If unsuccessful, revert local events to match regularEvents
+      localEvents.value = [...regularEvents.value]
+      
+      // Clear saving status for all events
+      orderedIds.forEach(id => {
+        setEventSavingStatus(id, null)
+      })
+    }
+  } catch (error) {
+    console.error('Error reordering events:', error)
+    
+    // If error occurs, revert local events to match regularEvents
+    localEvents.value = [...regularEvents.value]
+    
+    // Clear saving status for all events
     orderedIds.forEach(id => {
-      if (eventSavingStatus.value.get(id) === 'saving') {
-        setEventSavingStatus(id, 'saved')
-      }
+      setEventSavingStatus(id, null)
     })
   }
-  
-  // Recalculate event times after reordering
-  await recalculateEventTimes()
-  
-  // Reset drag state
-  isDragging.value = false
 }
 
 // Update the saveEvent function to track individual event saving status
@@ -424,6 +435,32 @@ const saveEndEvent = async () => {
     console.error('Error updating end date:', err)
   }
 }
+
+// Function to handle drop event (now using Vue.Draggable)
+const onDragEnd = (event: any) => {
+  // Only update if the item actually moved
+  if (event.oldIndex !== event.newIndex) {
+    // Get the current reordered array of IDs
+    const reorderedIds = localEvents.value.map(event => event.id)
+    
+    // Set saving status for affected events
+    const startIdx = Math.min(event.oldIndex, event.newIndex)
+    const endIdx = Math.max(event.oldIndex, event.newIndex)
+    
+    localEvents.value.slice(startIdx, endIdx + 1).forEach(event => {
+      setEventSavingStatus(event.id, 'saving')
+    })
+    
+    // Reset drag state
+    isDragging.value = false
+    
+    // Update the store with our locally reordered IDs
+    handleReorder(reorderedIds)
+  } else {
+    // Reset drag state even if nothing moved
+    isDragging.value = false
+  }
+}
 </script>
 
 <template>
@@ -481,11 +518,16 @@ const saveEndEvent = async () => {
 
       <!-- Timeline or empty state based on whether we have events -->
       <template v-if="displayEvents.length > 0">
+        <!-- Mobile instructions for drag and drop -->
+        <div class="p-3 mb-4 text-sm text-center rounded-md bg-base-200 md:hidden">
+          <span>{{ t('tripDetail.mobileDragInstructions') }}</span>
+        </div>
+        
         <!-- Cards instead of timeline -->
         <div class="my-4 event-cards">
           <!-- Regular event cards with draggable -->
           <draggable 
-            v-model="regularEvents" 
+            v-model="localEvents" 
             item-key="id"
             :animation="200"
             handle=".drag-handle"
