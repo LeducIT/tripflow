@@ -7,7 +7,8 @@ import { useTrip } from '../stores/trip'
 import { calculateEventTimes, formatDuration, formatTime } from '../utils/time'
 import { EventType } from '../types'
 import type { TripEventCreate, TripEvent } from '../types'
-import { Container, Draggable } from 'vue-dndrop'
+// Import from our fixed version with proper TypeScript support
+import { Container, Draggable } from '../vendor/vue3-dndrop-fixed'
 
 const props = defineProps<{
   tripId: string,
