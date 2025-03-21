@@ -73,7 +73,10 @@
     "endEvent": "Fin du voyage",
     "duration": "Durée",
     "title": "Détails du voyage",
-    "startTimeInfo": "Calculée en fonction des événements"
+    "startTimeInfo": "Calculée en fonction des événements",
+    "editEndDate": "Modifier la date et l'heure de fin",
+    "endDate": "Date de fin",
+    "endTime": "Heure de fin"
   },
   "validation": {
     "titleRequired": "Le titre du trajet est requis",

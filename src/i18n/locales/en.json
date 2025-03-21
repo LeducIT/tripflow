@@ -72,7 +72,10 @@
     "deleteTripConfirm": "Are you sure you want to delete this trip? This action cannot be undone.",
     "endEvent": "End of Trip",
     "duration": "Duration",
-    "startTimeInfo": "Calculated based on events"
+    "startTimeInfo": "Calculated based on events",
+    "editEndDate": "Edit End Date & Time",
+    "endDate": "End Date",
+    "endTime": "End Time"
   },
   "validation": {
     "titleRequired": "Trip title is required",

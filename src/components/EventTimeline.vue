@@ -30,7 +30,7 @@ const {
   saveStatus,
   saving
 } = useEvents()
-const { trip } = useTrip()
+const { trip, updateTrip } = useTrip()
 
 // New event form
 const showNewEventForm = ref(false)
@@ -46,6 +46,12 @@ const editableDuration = ref<number | null>(null)
 // Modal references
 const newEventModalRef = ref<HTMLDialogElement | null>(null)
 const editEventModalRef = ref<HTMLDialogElement | null>(null)
+
+// Add new state variables for end event editing
+const editingEndEvent = ref(false)
+const editableEndDate = ref('')
+const editableEndTime = ref('')
+const endEventModalRef = ref<HTMLDialogElement | null>(null)
 
 // Computed values
 const formattedTotalDuration = computed(() => {
@@ -365,6 +371,67 @@ const isDragging = ref(false)
 
 // Track events being reordered
 const reorderedEventIds = ref<string[]>([])
+
+// Function to edit the end event (trip end date)
+const editEndEvent = () => {
+  if (!trip.value?.end_date) return
+  
+  // Initialize with current trip end date
+  const endDate = new Date(trip.value.end_date)
+  
+  // Format date for the input (YYYY-MM-DD)
+  const year = endDate.getFullYear()
+  const month = String(endDate.getMonth() + 1).padStart(2, '0')
+  const day = String(endDate.getDate()).padStart(2, '0')
+  editableEndDate.value = `${year}-${month}-${day}`
+  
+  // Format time for the input (HH:MM)
+  const hours = String(endDate.getHours()).padStart(2, '0')
+  const minutes = String(endDate.getMinutes()).padStart(2, '0')
+  editableEndTime.value = `${hours}:${minutes}`
+  
+  // Show the modal
+  endEventModalRef.value?.showModal()
+}
+
+const closeEndEventModal = () => {
+  endEventModalRef.value?.close()
+}
+
+// Save the updated end event (trip end date)
+const saveEndEvent = async () => {
+  if (!trip.value) return
+  
+  // Set saving status for the end event
+  setEventSavingStatus('end-virtual-event', 'saving')
+  
+  try {
+    // Parse the date and time inputs
+    const [year, month, day] = editableEndDate.value.split('-').map(Number)
+    const [hours, minutes] = editableEndTime.value.split(':').map(Number)
+    
+    // Create a new date with the selected date and time
+    const newEndDate = new Date(year, month - 1, day, hours, minutes)
+    
+    // Update the trip end date
+    const success = await updateTrip(trip.value.id, {
+      end_date: newEndDate.toISOString()
+    })
+    
+    if (success) {
+      // Mark as saved
+      setEventSavingStatus('end-virtual-event', 'saved')
+      
+      // Recalculate event times with the new end date
+      await recalculateEventTimes()
+    }
+    
+    // Close the modal
+    closeEndEventModal()
+  } catch (err) {
+    console.error('Error updating end date:', err)
+  }
+}
 </script>
 
 <template>
@@ -512,14 +579,41 @@ const reorderedEventIds = ref<string[]>([])
               <li v-if="displayEvents.find(e => e.id === 'end-virtual-event')">
                 <div class="timeline-end timeline-box !w-[calc(100%-7px)] bg-base-100 shadow-md hover:shadow-lg transition-all border-l-4 border-primary">
                   <!-- End event content -->
-                  <div>
+                  <div class="relative">
                     <div class="flex flex-wrap items-center gap-2">
                       <!-- Date/time badge -->
                       <div class="px-4 py-2 text-sm font-medium badge badge-lg bg-primary/10 text-primary border-primary">
                         {{ formatTime(displayEvents.find(e => e.id === 'end-virtual-event')?.start_time, locale) }}
                       </div>
                     </div>
-                    <h3 class="mt-2 text-lg font-bold text-left">{{ t('tripDetail.endEvent') }}</h3>
+                    
+                    <!-- Title with saving indicator -->
+                    <div class="flex items-center mt-2">
+                      <h3 class="text-lg font-bold text-left">{{ t('tripDetail.endEvent') }}</h3>
+                      
+                      <!-- Subtle saving indicator next to title - text hidden on mobile -->
+                      <span v-if="eventSavingStatus.get('end-virtual-event') === 'saving'" class="flex items-center ml-2 text-xs text-info">
+                        <span class="mr-1 loading loading-spinner loading-xs"></span>
+                        <span class="hidden sm:inline">{{ t('notifications.saving') }}</span>
+                      </span>
+                      <span v-else-if="eventSavingStatus.get('end-virtual-event') === 'saved'" class="flex items-center ml-2 text-xs text-success">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                        </svg>
+                        <span class="hidden sm:inline">{{ t('notifications.saved') }}</span>
+                      </span>
+                    </div>
+                    
+                    <!-- Action buttons -->
+                    <div class="flex justify-end gap-2 mt-3">
+                      <button class="btn btn-sm btn-ghost" @click="editEndEvent">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                          stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                        </svg>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </li>
@@ -624,6 +718,46 @@ const reorderedEventIds = ref<string[]>([])
           </div>
         </div>
         <form method="dialog" class="modal-backdrop" @click="showDeleteConfirm = null">
+          <button>close</button>
+        </form>
+      </dialog>
+
+      <!-- Edit end event modal dialog -->
+      <dialog ref="endEventModalRef" class="modal">
+        <div class="modal-box">
+          <h3 class="text-lg font-bold">{{ t('tripDetail.editEndDate') }}</h3>
+          
+          <div class="py-4">
+            <!-- Date picker -->
+            <div class="mb-4 form-control">
+              <input 
+                v-model="editableEndDate" 
+                type="date" 
+                class="w-full input input-bordered focus:border-primary"
+              />
+            </div>
+
+            <!-- Time picker -->
+            <div class="mb-4 form-control">
+              <input 
+                v-model="editableEndTime" 
+                type="time" 
+                step="300" 
+                class="w-full input input-bordered focus:border-primary"
+              />
+            </div>
+          </div>
+
+          <div class="modal-action">
+            <button class="btn btn-ghost" @click="closeEndEventModal">
+              {{ t('common.cancel') }}
+            </button>
+            <button class="btn btn-primary" @click="saveEndEvent">
+              {{ t('common.save') }}
+            </button>
+          </div>
+        </div>
+        <form method="dialog" class="modal-backdrop" @click="closeEndEventModal">
           <button>close</button>
         </form>
       </dialog>
