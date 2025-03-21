@@ -257,20 +257,19 @@ const createNewEvent = async () => {
 
   if (!trip.value) return
 
-  // Get the maximum order_index to place new event at the end
-  const maxOrderIndex = Math.max(
-    0,
-    ...regularEvents.value.map(e => e.order_index)
-  )
+  // Set order_index to 0 to place the new event at the top
+  const newOrderIndex = 0
 
+  // Create the event data with order_index 0
   const eventData: TripEventCreate = {
     trip_id: props.tripId,
     title: newEventTitle.value,
     duration_minutes: newEventDuration.value,
     type: EventType.REGULAR,
-    order_index: maxOrderIndex + 1
+    order_index: newOrderIndex
   }
 
+  // Create the new event
   await createEvent(eventData)
 
   // Close modal

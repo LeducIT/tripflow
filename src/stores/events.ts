@@ -147,22 +147,19 @@ export function useEvents() {
   }
 
   // Create a new event
-  async function createEvent(eventData: Omit<TripEventCreate, 'order_index'>) {
+  async function createEvent(eventData: TripEventCreate) {
     if (!user.value) return null
 
     try {
-      // Determine order_index (after last regular event)
-      const maxOrderIndex = Math.max(
-        0,
-        ...regularEvents.value.map(e => e.order_index)
-      )
+      // Check if we should insert at the top
+      const isInsertingAtTop = eventData.order_index === 0
 
       // Map our data model to the database schema
       const dbEvent = {
         trip_id: eventData.trip_id,
         name: eventData.title,
         duration: eventData.duration_minutes || 0,
-        order_index: maxOrderIndex + 1
+        order_index: eventData.order_index
       }
 
       const { data, error: err } = await supabase
@@ -186,6 +183,35 @@ export function useEvents() {
 
       // Add to local state
       events.value.push(newEvent)
+
+      // If inserting at the top, we need to shift all other events down
+      if (isInsertingAtTop) {
+        // Get all other events that need to be shifted
+        const eventsToShift = events.value
+          .filter(e => e.id !== newEvent.id) // exclude the new event
+          .map(e => ({
+            id: e.id,
+            order_index: e.order_index + 1 // increment order_index
+          }))
+
+        // Update local state first
+        events.value = events.value.map(event => {
+          if (event.id === newEvent.id) return event;
+
+          return {
+            ...event,
+            order_index: event.order_index + 1
+          }
+        })
+
+        // Update each event's order_index in the database
+        for (const event of eventsToShift) {
+          await supabase
+            .from('events')
+            .update({ order_index: event.order_index })
+            .eq('id', event.id)
+        }
+      }
 
       // Recalculate event times
       await recalculateEventTimes()
