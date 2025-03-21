@@ -43,7 +43,7 @@ export function useTrips() {
         .from('trips')
         .select('*')
         .eq('user_id', user.value.id)
-        .order('end_date', { ascending: true })
+        .order('end_date', { ascending: false })
 
       if (err) throw err
 
