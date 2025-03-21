@@ -54,9 +54,9 @@ pnpm preview
 
 ## Deployment
 
-This project is configured for automated deployment to Cloudflare Pages using GitHub Actions.
+This project is configured for deployment to Cloudflare Pages.
 
-### Setting up Cloudflare Pages
+### Setting up Cloudflare Pages Deployment
 
 1. Create a Cloudflare account if you don't have one: https://dash.cloudflare.com/sign-up
 2. Go to the Cloudflare Dashboard and select "Pages"
@@ -67,38 +67,35 @@ This project is configured for automated deployment to Cloudflare Pages using Gi
    - Production branch: `main`
    - Build command: `pnpm install && pnpm build`
    - Build output directory: `dist`
-   - Environment variables: Add any necessary environment variables for Supabase (see below)
+   - Environment variables: Add the Supabase environment variables (see below)
 
-### GitHub Actions Configuration
+6. Click "Save and Deploy"
 
-The repository includes a GitHub Actions workflow configuration at `.github/workflows/cloudflare-pages-deploy.yml`. 
-
-To enable automatic deployments:
-
-1. In your GitHub repository, go to Settings > Secrets and variables > Actions
-2. Add the following secrets:
-   - `CLOUDFLARE_API_TOKEN`: Your Cloudflare API token with Pages permissions
-   - `CLOUDFLARE_ACCOUNT_ID`: Your Cloudflare account ID
-   - `VITE_SUPABASE_URL`: Your Supabase project URL
-   - `VITE_SUPABASE_ANON_KEY`: Your Supabase anonymous key
-
-Your API token can be created at https://dash.cloudflare.com/profile/api-tokens. Use the "Create Custom Token" option with the following permissions:
-- Account > Cloudflare Pages > Edit
-- Account > Account Settings > Read
-
-Your Account ID can be found in the URL when viewing your Cloudflare dashboard: `https://dash.cloudflare.com/<ACCOUNT_ID>/pages`
-
-The Supabase environment variables can be found in your Supabase project dashboard under Project Settings > API.
-
-Once set up, every push to the main branch will trigger a deployment to Cloudflare Pages.
+Cloudflare Pages will automatically deploy your site whenever you push to your repository. Each commit to your main branch will trigger a new production deployment, and pull requests will generate preview deployments.
 
 ### Environment Variables
 
-This project uses the following environment variables:
+This project requires the following environment variables to be set in your Cloudflare Pages project settings:
 
 | Variable | Description |
 |----------|-------------|
 | `VITE_SUPABASE_URL` | Your Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | Your Supabase anonymous key |
 
+To add these variables:
+1. Go to your Cloudflare Pages project
+2. Navigate to Settings → Environment variables
+3. Add the variables for both Production and Preview environments
+
+The Supabase environment variables can be found in your Supabase project dashboard under Project Settings > API.
+
 For local development, create a `.env` file in the root directory with these variables (see `.env.example` for a template).
+
+### SPA Routing Configuration
+
+This project is configured as a Single Page Application (SPA) and includes special files for proper routing on Cloudflare Pages:
+
+- `public/_redirects` - Ensures that all routes redirect to index.html for client-side routing
+- `public/_routes.json` - Configures how Cloudflare Pages handles routes for the SPA
+
+These files ensure that when users navigate directly to a route (e.g., `https://yourdomain.com/trips/123`), they'll be correctly directed to your application rather than receiving a 404 error.
