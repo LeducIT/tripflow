@@ -518,11 +518,6 @@ const onDragEnd = (event: any) => {
 
       <!-- Timeline or empty state based on whether we have events -->
       <template v-if="displayEvents.length > 0">
-        <!-- Mobile instructions for drag and drop -->
-        <div class="p-3 mb-4 text-sm text-center rounded-md bg-base-200 md:hidden">
-          <span>{{ t('tripDetail.mobileDragInstructions') }}</span>
-        </div>
-        
         <!-- Cards instead of timeline -->
         <div class="my-4 event-cards">
           <!-- Regular event cards with draggable -->
@@ -542,7 +537,7 @@ const onDragEnd = (event: any) => {
           >
             <template #item="{ element: event, index }">
               <div class="mb-4">
-                <div class="transition-all shadow-md card bg-base-100 hover:shadow-lg">
+                <div class="!pb-3 !pt-4 transition-all shadow-md card bg-base-100 hover:shadow-lg">
                   <div class="p-0 card-body">
                     <!-- Event content -->
                     <div class="relative">
@@ -609,7 +604,7 @@ const onDragEnd = (event: any) => {
           
           <!-- End event card - fixed at the end -->
           <div v-if="displayEvents.find(e => e.id === 'end-virtual-event')" class="mb-4">
-            <div class="transition-all border-l-4 shadow-md card bg-base-100 hover:shadow-lg border-primary">
+            <div class="!pb-3 !pt-4 transition-all border-b-4 shadow-md card bg-base-100 hover:shadow-lg border-primary">
               <div class="p-0 card-body">
                 <!-- End event content -->
                 <div class="relative">
