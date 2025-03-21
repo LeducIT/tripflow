@@ -143,7 +143,6 @@ watch(locale, () => {
       <!-- Timeline Component -->
       <EventTimeline 
         :tripId="tripId" 
-        :trip="trip"
         :key="tripId"
       />
 

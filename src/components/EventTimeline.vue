@@ -7,6 +7,7 @@ import { useTrip } from '../stores/trip'
 import { calculateEventTimes, formatDuration, formatTime } from '../utils/time'
 import { EventType } from '../types'
 import type { TripEventCreate, TripEvent } from '../types'
+import { Container, Draggable } from 'vue-dndrop'
 
 const props = defineProps<{
   tripId: string,
@@ -25,7 +26,9 @@ const {
   createEvent,
   updateEvent,
   deleteEvent,
-  reorderEvents
+  reorderEvents,
+  saveStatus,
+  saving
 } = useEvents()
 const { trip } = useTrip()
 
@@ -82,7 +85,7 @@ const displayEvents = computed(() => {
       title: t('tripDetail.endEvent'),
       type: EventType.REGULAR, // We use REGULAR type since we've removed the special types
       duration_minutes: 0,
-      position: 1000, // High position to ensure it comes last
+      order_index: 1000, // High order_index to ensure it comes last
       created_at: new Date().toISOString(),
       start_time: endDate.toISOString() // Convert Date to ISO string
     }
@@ -110,13 +113,108 @@ const closeEditEventModal = () => {
   editEventModalRef.value?.close()
 }
 
+// Track saving status of individual events with a Map
+const eventSavingStatus = ref<Map<string, 'saving' | 'saved' | null>>(new Map())
+
+// Method to set saving status for an event
+const setEventSavingStatus = (eventId: string, status: 'saving' | 'saved' | null) => {
+  const statusMap = new Map(eventSavingStatus.value)
+  statusMap.set(eventId, status)
+  eventSavingStatus.value = statusMap
+  
+  // Auto-clear saved status after a delay
+  if (status === 'saved') {
+    setTimeout(() => {
+      const updatedMap = new Map(eventSavingStatus.value)
+      if (updatedMap.get(eventId) === 'saved') {
+        updatedMap.set(eventId, null)
+        eventSavingStatus.value = updatedMap
+      }
+    }, 2000)
+  }
+}
+
+// Regular events for dragging
+const draggableEvents = computed(() => {
+  // Filter out the end event for draggable
+  return regularEvents.value.filter(event => event.id !== 'end-virtual-event')
+})
+
+// Function to handle drop event
+const onDrop = (dropResult: { removedIndex: number; addedIndex: number }) => {
+  if (dropResult.removedIndex !== null && dropResult.addedIndex !== null) {
+    // Make a copy of the events array to reorder
+    const items = [...draggableEvents.value]
+    
+    // Get the item to move
+    const itemToMove = items[dropResult.removedIndex]
+    
+    // Remove from the old position
+    items.splice(dropResult.removedIndex, 1)
+    
+    // Add at the new position
+    items.splice(dropResult.addedIndex, 0, itemToMove)
+    
+    // Get ordered ids
+    const orderedIds = items.map(event => event.id)
+    
+    // Find the range of events that were affected by the reordering
+    const startIdx = Math.min(dropResult.removedIndex, dropResult.addedIndex)
+    const endIdx = Math.max(dropResult.removedIndex, dropResult.addedIndex)
+    
+    // Set saving status for affected events
+    items.slice(startIdx, endIdx + 1).forEach(event => {
+      setEventSavingStatus(event.id, 'saving')
+    })
+    
+    // Update the order in the store
+    handleReorder(orderedIds)
+  }
+  
+  // Reset the dragging state
+  isDragging.value = false
+}
+
+// Handle drag start
+const onDragStart = () => {
+  isDragging.value = true
+}
+
+// Handle reordering after drop
+const handleReorder = async (orderedIds: string[]) => {
+  // Call the reorderEvents function from the store
+  const success = await reorderEvents(orderedIds)
+  
+  // Update saving status based on result
+  if (success) {
+    // Only update status for events that are currently marked as 'saving'
+    orderedIds.forEach(id => {
+      if (eventSavingStatus.value.get(id) === 'saving') {
+        setEventSavingStatus(id, 'saved')
+      }
+    })
+  }
+  
+  // Recalculate event times after reordering
+  await recalculateEventTimes()
+}
+
+// Update the saveEvent function to track individual event saving status
 const saveEvent = async () => {
   if (!editingEventId.value || !editableTitle.value.trim()) return
 
-  await updateEvent(editingEventId.value, {
+  // Set saving status
+  setEventSavingStatus(editingEventId.value, 'saving')
+
+  const success = await updateEvent(editingEventId.value, {
     title: editableTitle.value,
     duration_minutes: editableDuration.value || undefined
   })
+
+  // Update status based on result
+  if (success) {
+    setEventSavingStatus(editingEventId.value, 'saved')
+  }
 
   // Reset edit state and close modal
   closeEditEventModal()
@@ -125,6 +223,7 @@ const saveEvent = async () => {
   await recalculateEventTimes()
 }
 
+// Restore the confirmDeleteEvent function
 const confirmDeleteEvent = async (eventId: string) => {
   await deleteEvent(eventId)
   showDeleteConfirm.value = null
@@ -153,11 +252,18 @@ const createNewEvent = async () => {
 
   if (!trip.value) return
 
-  const eventData: Omit<TripEventCreate, 'position'> = {
+  // Get the maximum order_index to place new event at the end
+  const maxOrderIndex = Math.max(
+    0,
+    ...regularEvents.value.map(e => e.order_index)
+  )
+
+  const eventData: TripEventCreate = {
     trip_id: props.tripId,
     title: newEventTitle.value,
     duration_minutes: newEventDuration.value,
-    type: EventType.REGULAR
+    type: EventType.REGULAR,
+    order_index: maxOrderIndex + 1
   }
 
   await createEvent(eventData)
@@ -253,6 +359,12 @@ watch(locale, async () => {
   // The formatTime and formatDuration functions already use the current locale
   // and will update reactively when locale changes
 })
+
+// Add drag state tracking
+const isDragging = ref(false)
+
+// Track events being reordered
+const reorderedEventIds = ref<string[]>([])
 </script>
 
 <template>
@@ -310,57 +422,110 @@ watch(locale, async () => {
 
       <!-- Timeline or empty state based on whether we have events -->
       <template v-if="displayEvents.length > 0">
-        <!-- DaisyUI Timeline component -->
+        <!-- DaisyUI Timeline component with drag and drop -->
         <div class="my-6">
-          <ul class="timeline timeline-vertical timeline-compact">
-            <!-- Regular events + end event -->
-            <li v-for="(event, index) in displayEvents" :key="event.id">
-              <hr v-if="index > 0" />
-              <div class="timeline-middle">
-                <div class="w-3 h-3 rounded-full bg-primary" 
-                     :class="event.id === 'end-virtual-event' ? 'bg-primary opacity-80' : 'bg-base-content'"></div>
-              </div>
-              <div class="timeline-end timeline-box w-full md:w-[calc(100%-40px)]" :class="[
-                'bg-base-100 shadow-md hover:shadow-lg transition-all',
-                event.id === 'end-virtual-event' ? 'border-l-4 border-primary' : ''
-              ]">
-                <!-- Event content -->
-                <div>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <!-- Date/time badge -->
-                    <div class="px-4 py-2 text-sm font-medium badge badge-lg bg-primary/10 text-primary border-primary">
-                      {{ formatTime(event.start_time, locale) }}
+          <div class="timeline-wrapper">
+            <ul class="timeline timeline-vertical timeline-compact">
+              <!-- Regular events with dnd -->
+              <Container 
+                @drag-start="onDragStart"
+                @drop="onDrop"
+                drag-handle-selector=".drag-handle"
+                drag-class="ghost"
+                drop-class="sortable-chosen"
+                orientation="vertical"
+                :animation-duration="200"
+                :auto-scroll-enabled="true"
+                :tag="{ value: 'div', props: { class: 'timeline-container' } }"
+              >
+                <Draggable v-for="(event, index) in draggableEvents" :key="event.id" :tag="{ value: 'div', props: { class: 'timeline-item-wrapper' } }">
+                  <li class="event-item">
+                    <hr v-if="index > 0" />
+                    <div class="timeline-middle">
+                      <div class="w-3 h-3 rounded-full bg-base-content"></div>
                     </div>
-                    <!-- Duration badge for regular events (not end event) -->
-                    <div v-if="event.duration_minutes && event.id !== 'end-virtual-event'"
-                      class="px-4 py-2 text-sm font-medium badge badge-lg bg-secondary/10 text-secondary border-secondary">
-                      {{ formatDuration(event.duration_minutes, locale) }}
-                    </div>
-                  </div>
-                  <h3 class="mt-2 text-lg font-bold text-start">{{ event.title }}</h3>
+                    <div class="timeline-end timeline-box w-full md:w-[calc(100%-40px)] bg-base-100 shadow-md hover:shadow-lg transition-all">
+                      <!-- Event content -->
+                      <div class="relative">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <!-- Date/time badge -->
+                          <div class="px-4 py-2 text-sm font-medium badge badge-lg bg-primary/10 text-primary border-primary">
+                            {{ formatTime(event.start_time, locale) }}
+                          </div>
+                          <!-- Duration badge for regular events -->
+                          <div v-if="event.duration_minutes"
+                            class="px-4 py-2 text-sm font-medium badge badge-lg bg-secondary/10 text-secondary border-secondary">
+                            {{ formatDuration(event.duration_minutes, locale) }}
+                          </div>
+                          <!-- Saving indicator using the map -->
+                          <div v-if="eventSavingStatus.get(event.id) === 'saving'" 
+                            class="flex items-center gap-1 px-3 py-1 ml-auto text-xs badge badge-info">
+                            <span class="loading loading-spinner loading-xs"></span>
+                            {{ t('notifications.saving') }}
+                          </div>
+                          <div v-else-if="eventSavingStatus.get(event.id) === 'saved'" 
+                            class="flex items-center gap-1 px-3 py-1 ml-auto text-xs badge badge-success">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                            </svg>
+                            {{ t('notifications.saved') }}
+                          </div>
+                        </div>
+                        <h3 class="mt-2 text-lg font-bold">{{ event.title }}</h3>
 
-                  <!-- Action buttons - Only for actual events, not for virtual end event -->
-                  <div v-if="event.id !== 'end-virtual-event'" class="flex justify-end gap-2 mt-3">
-                    <button class="btn btn-sm btn-ghost" @click="showDeleteConfirm = event.id">
-                      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
-                    </button>
-                    <button class="btn btn-sm btn-ghost" @click="editEvent(event.id)">
-                      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                      </svg>
-                    </button>
+                        <!-- Action buttons -->
+                        <div class="flex justify-end gap-2 mt-3">
+                          <button class="btn btn-sm btn-ghost" @click="showDeleteConfirm = event.id">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                              stroke="currentColor">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
+                          <button class="btn btn-sm btn-ghost" @click="editEvent(event.id)">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                              stroke="currentColor">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                            </svg>
+                          </button>
+                          <!-- Drag handle -->
+                          <button class="btn btn-sm btn-ghost drag-handle cursor-grab active:cursor-grabbing">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                              stroke="currentColor">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 8h16M4 16h16" />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <hr v-if="index < draggableEvents.length - 1" />
+                  </li>
+                </Draggable>
+              </Container>
+              
+              <!-- End event - fixed at the end -->
+              <li v-if="displayEvents.find(e => e.id === 'end-virtual-event')">
+                <hr />
+                <div class="timeline-middle">
+                  <div class="w-3 h-3 rounded-full bg-primary opacity-80"></div>
+                </div>
+                <div class="timeline-end timeline-box w-full md:w-[calc(100%-40px)] bg-base-100 shadow-md hover:shadow-lg transition-all border-l-4 border-primary">
+                  <!-- End event content -->
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <!-- Date/time badge -->
+                      <div class="px-4 py-2 text-sm font-medium badge badge-lg bg-primary/10 text-primary border-primary">
+                        {{ formatTime(displayEvents.find(e => e.id === 'end-virtual-event')?.start_time, locale) }}
+                      </div>
+                    </div>
+                    <h3 class="mt-2 text-lg font-bold">{{ t('tripDetail.endEvent') }}</h3>
                   </div>
                 </div>
-              </div>
-              <hr v-if="index < displayEvents.length - 1" />
-            </li>
-          </ul>
+              </li>
+            </ul>
+          </div>
         </div>
       </template>
       <template v-else>
@@ -500,5 +665,86 @@ watch(locale, async () => {
 /* Pull the timeline to the left side of the screen */
 .timeline-compact {
   @apply ml-0;
+}
+
+/* Drag handle styling */
+.drag-handle {
+  cursor: grab;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+/* Ghost element when dragging */
+.ghost {
+  opacity: 0.5;
+  background: var(--b2, hsl(var(--b2)));
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+}
+
+.sortable-chosen {
+  box-shadow: 0 0 15px rgba(0, 0, 0, 0.3);
+  z-index: 10;
+  position: relative;
+  transform: scale(1.01);
+  transition: all 0.2s ease;
+}
+
+/* Smooth transitions for draggable items */
+.event-item {
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+/* Vue-dndrop specific styles */
+.timeline-wrapper {
+  position: relative;
+}
+
+.timeline-container {
+  /* Reset any flex or grid properties the Container might apply */
+  display: block !important;
+  position: relative;
+  width: 100%;
+}
+
+.timeline-item-wrapper {
+  /* Force each draggable item to respect the timeline layout */
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+/* Fix for the timeline vertical line */
+.smooth-dnd-container.vertical > .smooth-dnd-draggable-wrapper {
+  overflow: visible !important;
+}
+
+/* Make sure the timeline elements maintain their structure */
+.timeline-middle {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+}
+
+/* Ensure the draggable items don't break the timeline layout */
+.event-item {
+  position: relative;
+  display: flex;
+  width: 100%;
+}
+
+/* Override any vue-dndrop styles that might interfere */
+.smooth-dnd-container {
+  min-height: auto !important;
+  position: relative !important;
+}
+
+.smooth-dnd-draggable-wrapper {
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
 }
 </style>

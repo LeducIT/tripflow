@@ -19,7 +19,7 @@ export interface TripEvent {
   title: string
   type: EventType
   duration_minutes?: number
-  position: number
+  order_index: number   // Maps to database column and used for sorting
   created_at: string
   start_time?: string // Calculated based on trip end_date and event durations
 }

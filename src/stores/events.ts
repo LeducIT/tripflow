@@ -32,12 +32,12 @@ export function useEvents() {
 
   // Only regular events are kept now
   const regularEvents = computed(() =>
-    events.value.sort((a, b) => a.position - b.position)
+    events.value.sort((a, b) => a.order_index - b.order_index)
   )
 
   // All events in order
   const sortedEvents = computed(() => {
-    return [...events.value].sort((a, b) => a.position - b.position)
+    return [...events.value].sort((a, b) => a.order_index - b.order_index)
   })
 
   // New computed property for trip start time - returns the first event's start time
@@ -95,7 +95,7 @@ export function useEvents() {
           title: item.name,
           type: EventType.REGULAR,
           duration_minutes: item.duration,
-          position: item.order_index,
+          order_index: item.order_index,
           created_at: item.created_at
         };
       });
@@ -147,14 +147,14 @@ export function useEvents() {
   }
 
   // Create a new event
-  async function createEvent(eventData: Omit<TripEventCreate, 'position'>) {
+  async function createEvent(eventData: Omit<TripEventCreate, 'order_index'>) {
     if (!user.value) return null
 
     try {
-      // Determine position (after last regular event)
-      const maxPosition = Math.max(
+      // Determine order_index (after last regular event)
+      const maxOrderIndex = Math.max(
         0,
-        ...regularEvents.value.map(e => e.position)
+        ...regularEvents.value.map(e => e.order_index)
       )
 
       // Map our data model to the database schema
@@ -162,7 +162,7 @@ export function useEvents() {
         trip_id: eventData.trip_id,
         name: eventData.title,
         duration: eventData.duration_minutes || 0,
-        order_index: maxPosition + 1
+        order_index: maxOrderIndex + 1
       }
 
       const { data, error: err } = await supabase
@@ -180,7 +180,7 @@ export function useEvents() {
         title: data.name,
         type: EventType.REGULAR,
         duration_minutes: data.duration,
-        position: data.order_index,
+        order_index: data.order_index,
         created_at: data.created_at
       }
 
@@ -229,7 +229,7 @@ export function useEvents() {
 
         if (updates.title !== undefined) dbUpdates.name = updates.title
         if (updates.duration_minutes !== undefined) dbUpdates.duration = updates.duration_minutes
-        if (updates.position !== undefined) dbUpdates.order_index = updates.position
+        if (updates.order_index !== undefined) dbUpdates.order_index = updates.order_index
 
         const { data, error: err } = await supabase
           .from('events')
@@ -247,7 +247,7 @@ export function useEvents() {
           title: data.name,
           type: EventType.REGULAR,
           duration_minutes: data.duration,
-          position: data.order_index,
+          order_index: data.order_index,
           created_at: data.created_at
         }
 
@@ -303,13 +303,13 @@ export function useEvents() {
       // Remove from local state
       events.value = events.value.filter(e => e.id !== eventId)
 
-      // Update positions of remaining events
+      // Update order_index of remaining events
       const updated = regularEvents.value.map((event, index) => ({
         id: event.id,
         order_index: index + 1
       }))
 
-      // Batch update positions
+      // Batch update order_index
       if (updated.length > 0) {
         for (const update of updated) {
           await supabase
@@ -330,41 +330,64 @@ export function useEvents() {
     }
   }
 
-  // Reorder events by updating positions
+  // Reorder events by updating order_index
   async function reorderEvents(orderedIds: string[]) {
     if (!user.value) return false
 
     try {
-      // Create a map of event ID to new position
-      const positions = orderedIds.reduce((acc, id, index) => {
+      // Show saving status
+      saveStatus.value = 'saving'
+      saving.value = true
+
+      // Create a map of event ID to new order_index
+      const orderIndices = orderedIds.reduce((acc, id, index) => {
         acc[id] = index + 1
         return acc
       }, {} as Record<string, number>)
 
-      // Update local state
+      // Update local state first
       events.value = events.value.map(event => {
-        if (positions[event.id] !== undefined) {
-          return { ...event, position: positions[event.id] }
+        if (orderIndices[event.id] !== undefined) {
+          return {
+            ...event,
+            order_index: orderIndices[event.id]
+          }
         }
         return event
       })
 
-      // Update each event's position in the database
+      // Update each event's order_index in the database
       for (const id of orderedIds) {
-        await supabase
-          .from('events')
-          .update({ order_index: positions[id] })
-          .eq('id', id)
+        const orderIndex = orderIndices[id]
+        if (orderIndex !== undefined) {
+          await supabase
+            .from('events')
+            .update({ order_index: orderIndex })
+            .eq('id', id)
+        }
       }
 
       // Recalculate event times after reordering
       await recalculateEventTimes()
 
+      // Set save status to saved
+      saveStatus.value = 'saved'
+
+      // Reset save status after a delay
+      setTimeout(() => {
+        if (saveStatus.value === 'saved') {
+          saveStatus.value = null
+        }
+      }, 2000)
+
       return true
     } catch (err) {
       console.error('Error reordering events:', err)
       error.value = err as Error
+      saveStatus.value = 'error'
       return false
+    } finally {
+      saving.value = false
     }
   }
 
