@@ -386,7 +386,7 @@ const reorderedEventIds = ref<string[]>([])
     <!-- Events display -->
     <div v-else>
       <!-- Hero section for trip start and duration - Show even when there are no events -->
-      <div class="w-full shadow stats stats-vertical md:stats-horizontal">
+      <div class="w-[calc(100%-0.5rem)] mx-1 shadow stats stats-vertical md:stats-horizontal">
         <!-- Trip Start Date and Time - Always show if we have trip data -->
         <div v-if="displayStartTime" class="stat">
           <div class="stat-title text-primary">{{ t('tripDetail.tripStartsAt') }}</div>
@@ -423,7 +423,7 @@ const reorderedEventIds = ref<string[]>([])
       <!-- Timeline or empty state based on whether we have events -->
       <template v-if="displayEvents.length > 0">
         <!-- DaisyUI Timeline component with drag and drop -->
-        <div class="my-6">
+        <div class="my-4">
           <div class="timeline-wrapper">
             <ul class="timeline timeline-vertical timeline-compact">
               <!-- Regular events with dnd -->
@@ -438,7 +438,7 @@ const reorderedEventIds = ref<string[]>([])
                 :auto-scroll-enabled="true"
                 :tag="{ value: 'div', props: { class: 'timeline-container' } }"
               >
-                <Draggable v-for="(event, index) in draggableEvents" :key="event.id" :tag="{ value: 'div', props: { class: 'timeline-item-wrapper' } }">
+                <Draggable v-for="(event, index) in draggableEvents" :key="event.id" :tag="{ value: 'div', props: { class: 'timeline-item-wrapper mb-3' } }">
                   <li class="event-item">
                     <hr v-if="index > 0" />
                     <div class="timeline-middle">
@@ -457,21 +457,24 @@ const reorderedEventIds = ref<string[]>([])
                             class="px-4 py-2 text-sm font-medium badge badge-lg bg-secondary/10 text-secondary border-secondary">
                             {{ formatDuration(event.duration_minutes, locale) }}
                           </div>
-                          <!-- Saving indicator using the map -->
-                          <div v-if="eventSavingStatus.get(event.id) === 'saving'" 
-                            class="flex items-center gap-1 px-3 py-1 ml-auto text-xs badge badge-info">
-                            <span class="loading loading-spinner loading-xs"></span>
-                            {{ t('notifications.saving') }}
-                          </div>
-                          <div v-else-if="eventSavingStatus.get(event.id) === 'saved'" 
-                            class="flex items-center gap-1 px-3 py-1 ml-auto text-xs badge badge-success">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        </div>
+                        
+                        <!-- Title with saving indicator -->
+                        <div class="flex items-center mt-2">
+                          <h3 class="text-lg font-bold text-left">{{ event.title }}</h3>
+                          
+                          <!-- Subtle saving indicator next to title - text hidden on mobile -->
+                          <span v-if="eventSavingStatus.get(event.id) === 'saving'" class="flex items-center ml-2 text-xs text-info">
+                            <span class="mr-1 loading loading-spinner loading-xs"></span>
+                            <span class="hidden sm:inline">{{ t('notifications.saving') }}</span>
+                          </span>
+                          <span v-else-if="eventSavingStatus.get(event.id) === 'saved'" class="flex items-center ml-2 text-xs text-success">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                             </svg>
-                            {{ t('notifications.saved') }}
-                          </div>
+                            <span class="hidden sm:inline">{{ t('notifications.saved') }}</span>
+                          </span>
                         </div>
-                        <h3 class="mt-2 text-lg font-bold">{{ event.title }}</h3>
 
                         <!-- Action buttons -->
                         <div class="flex justify-end gap-2 mt-3">
@@ -507,11 +510,7 @@ const reorderedEventIds = ref<string[]>([])
               
               <!-- End event - fixed at the end -->
               <li v-if="displayEvents.find(e => e.id === 'end-virtual-event')">
-                <hr />
-                <div class="timeline-middle">
-                  <div class="w-3 h-3 rounded-full bg-primary opacity-80"></div>
-                </div>
-                <div class="timeline-end timeline-box w-full md:w-[calc(100%-40px)] bg-base-100 shadow-md hover:shadow-lg transition-all border-l-4 border-primary">
+                <div class="timeline-end timeline-box !w-[calc(100%-7px)] bg-base-100 shadow-md hover:shadow-lg transition-all border-l-4 border-primary">
                   <!-- End event content -->
                   <div>
                     <div class="flex flex-wrap items-center gap-2">
@@ -520,7 +519,7 @@ const reorderedEventIds = ref<string[]>([])
                         {{ formatTime(displayEvents.find(e => e.id === 'end-virtual-event')?.start_time, locale) }}
                       </div>
                     </div>
-                    <h3 class="mt-2 text-lg font-bold">{{ t('tripDetail.endEvent') }}</h3>
+                    <h3 class="mt-2 text-lg font-bold text-left">{{ t('tripDetail.endEvent') }}</h3>
                   </div>
                 </div>
               </li>
@@ -530,7 +529,7 @@ const reorderedEventIds = ref<string[]>([])
       </template>
       <template v-else>
         <!-- Empty state -->
-        <div class="my-6 alert alert-warning">
+        <div class="my-4 alert alert-warning">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 stroke-current shrink-0" fill="none"
             viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -647,11 +646,6 @@ const reorderedEventIds = ref<string[]>([])
   @apply p-4 rounded-lg;
 }
 
-/* Make the timeline boxes take up most of the width but leave room for the line */
-.timeline-compact {
-  @apply !ml-1;
-}
-
 /* Remove the timeline-start completely from the compact timeline */
 .timeline-compact .timeline-start {
   @apply hidden;
@@ -659,7 +653,7 @@ const reorderedEventIds = ref<string[]>([])
 
 /* Make the timeline boxes take up most of the width but leave room for the line */
 .timeline-compact .timeline-end {
-  @apply w-[calc(100%-1rem)] ml-4;
+  @apply w-full;
 }
 
 /* Pull the timeline to the left side of the screen */
@@ -727,6 +721,7 @@ const reorderedEventIds = ref<string[]>([])
   top: 50%;
   transform: translateY(-50%);
   z-index: 1;
+  display: none;
 }
 
 /* Ensure the draggable items don't break the timeline layout */
