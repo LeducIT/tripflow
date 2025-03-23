@@ -67,7 +67,7 @@
     "reorderEvents": "Drag events to reorder",
     "dragging": "Reordering events...",
     "dateFromEndEvent": "Date based on Trip End",
-    "tripStartsAt": "Trip starts on",
+    "tripStartsAt": "Alarm should be set to",
     "tripName": "Trip Name",
     "deleteTrip": "Delete Trip",
     "deleteTripConfirm": "Are you sure you want to delete this trip? This action cannot be undone.",
