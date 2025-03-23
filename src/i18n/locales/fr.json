@@ -18,6 +18,16 @@
     "close": "Fermer",
     "optional": "Facultatif"
   },
+  "settings": {
+    "title": "Paramètres",
+    "defaultEvents": "Événements par défaut",
+    "defaultEventsDescription": "Ces événements seront automatiquement ajoutés aux nouveaux trajets"
+  },
+  "defaultEvents": {
+    "addNew": "Ajouter un événement par défaut",
+    "namePlaceholder": "Nom de l'événement",
+    "durationPlaceholder": "Durée en minutes"
+  },
   "auth": {
     "signIn": "Se connecter",
     "signInWithGoogle": "Se connecter avec Google",

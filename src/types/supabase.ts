@@ -9,6 +9,35 @@ export type Json =
 export interface Database {
   public: {
     Tables: {
+      default_events: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          duration: number
+          order_index: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          name: string
+          duration: number
+          order_index: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          name?: string
+          duration?: number
+          order_index?: number
+          created_at?: string
+          updated_at?: string
+        }
+      }
       trips: {
         Row: {
           id: string

@@ -18,6 +18,16 @@
     "close": "Close",
     "optional": "Optional"
   },
+  "settings": {
+    "title": "Settings",
+    "defaultEvents": "Default Events",
+    "defaultEventsDescription": "These events will be automatically added to new trips"
+  },
+  "defaultEvents": {
+    "addNew": "Add New Default Event",
+    "namePlaceholder": "Event name",
+    "durationPlaceholder": "Duration in minutes"
+  },
   "auth": {
     "signIn": "Sign in",
     "signInWithGoogle": "Sign in with Google",

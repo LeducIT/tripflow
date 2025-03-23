@@ -35,11 +35,14 @@ const editableTitle = ref('')
 const currentRouteName = computed(() => route.name)
 const tripId = computed(() => route.params.id as string)
 const isOnTripDetailPage = computed(() => currentRouteName.value === 'TripDetail')
+const isOnSettingsPage = computed(() => currentRouteName.value === 'Settings')
 
 // Determine the page title based on the current route
 const pageTitle = computed(() => {
   if (currentRouteName.value === 'Trips') {
     return t('trips.myTrips')
+  } else if (currentRouteName.value === 'Settings') {
+    return t('settings.title')
   } else {
     return t('common.appName')
   }
@@ -221,8 +224,8 @@ onMounted(async () => {
 
 <template>
   <div class="px-4 shadow-sm navbar bg-base-200">
-    <!-- Back button (only on trip detail page) - Now in its own section -->
-    <div v-if="isOnTripDetailPage" class="flex-none mr-2"> 
+    <!-- Back button (on trip detail page or settings page) - Now in its own section -->
+    <div v-if="isOnTripDetailPage || isOnSettingsPage" class="flex-none mr-2"> 
       <button class="btn btn-ghost btn-sm" 
               @click="goBackToTrips" 
               aria-label="Back to trips">
@@ -374,6 +377,18 @@ onMounted(async () => {
                   {{ t('common.theme') }}
                 </button>
               </div>
+
+              <!-- Settings button -->
+              <button 
+                @click="router.push('/settings'); isProfileOpen = false"
+                class="flex items-center w-full px-4 py-3 text-sm btn btn-ghost hover:bg-base-200"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mr-2 text-base-content/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                {{ t('settings.title') }}
+              </button>
               
               <!-- Sign out option -->
               <button

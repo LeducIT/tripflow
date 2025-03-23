@@ -3,6 +3,8 @@ import supabase from '../supabase'
 import type { Trip } from '../types'
 import { useAuth } from './auth'
 import { addDays } from 'date-fns'
+import { useDefaultEvents } from './defaultEvents'
+import { useRouter } from 'vue-router'
 
 // State
 const trips = ref<Trip[]>([])
@@ -12,6 +14,8 @@ const error = ref<Error | null>(null)
 // Trips store
 export function useTrips() {
   const { user } = useAuth()
+  const { addDefaultEventsToTrip } = useDefaultEvents()
+  const router = useRouter()
 
   // Computed values
   const pastTrips = computed(() => {
@@ -92,6 +96,10 @@ export function useTrips() {
       if (data) {
         // Add the new trip to the trips array
         trips.value.unshift(data)
+
+        // Add default events to the new trip
+        await addDefaultEventsToTrip(data.id)
+
         return data
       }
       return null
