@@ -29,6 +29,16 @@ const isNewEventModalOpen = ref(false)
 const newEventName = ref('')
 const newEventDuration = ref(60) // Default 1 hour
 
+// Edit state
+const editingEventId = ref<string | null>(null)
+const editableTitle = ref('')
+const editableDuration = ref<number | null>(null)
+const editEventModalRef = ref<HTMLDialogElement | null>(null)
+
+// Delete confirmation state
+const showDeleteConfirm = ref<string | null>(null)
+const isDeletingEvent = ref(false)
+
 // Track saving status of individual events with a Map
 const eventSavingStatus = ref(new Map<string, 'saving' | 'saved' | null>())
 
@@ -59,24 +69,80 @@ onMounted(async () => {
 const handleCreateEvent = async () => {
   if (!newEventName.value || newEventDuration.value <= 0) return
 
-  await createDefaultEvent({
-    name: newEventName.value,
-    duration: newEventDuration.value,
-    order_index: sortedDefaultEvents.value.length + 1
-  })
+  try {
+    const newEvent = await createDefaultEvent({
+      name: newEventName.value,
+      duration: newEventDuration.value,
+      order_index: sortedDefaultEvents.value.length + 1
+    })
 
-  // Reset form
-  newEventName.value = ''
-  newEventDuration.value = 60
-  isNewEventModalOpen.value = false
+    // Reset form
+    newEventName.value = ''
+    newEventDuration.value = 60
+    isNewEventModalOpen.value = false
+
+    // Update local events list
+    localEvents.value = [...sortedDefaultEvents.value]
+  } catch (error) {
+    console.error('Error creating event:', error)
+  }
+}
+
+// Edit event functions
+const editEvent = (eventId: string) => {
+  const event = sortedDefaultEvents.value.find(e => e.id === eventId)
+  if (!event) return
+
+  editingEventId.value = eventId
+  editableTitle.value = event.name
+  editableDuration.value = event.duration
+  
+  editEventModalRef.value?.showModal()
+}
+
+const closeEditEventModal = () => {
+  editEventModalRef.value?.close()
+  editingEventId.value = null
+}
+
+const saveEvent = async () => {
+  if (!editingEventId.value || !editableTitle.value.trim() || !editableDuration.value) return
+
+  setEventSavingStatus(editingEventId.value, 'saving')
+
+  try {
+    await updateDefaultEvent(editingEventId.value, {
+      name: editableTitle.value,
+      duration: editableDuration.value
+    })
+    setEventSavingStatus(editingEventId.value, 'saved')
+  } catch (error) {
+    console.error('Error updating event:', error)
+  }
+
+  closeEditEventModal()
+}
+
+// Delete event functions
+const confirmDeleteEvent = async (eventId: string) => {
+  isDeletingEvent.value = true
+
+  try {
+    await deleteDefaultEvent(eventId)
+    showDeleteConfirm.value = null
+  } finally {
+    isDeletingEvent.value = false
+  }
 }
 
 // Handle event reordering
-const handleReorder = async (reorderedIds: string[]) => {
+const handleReorder = async (reorderedIds: string[], affectedIds?: string[]) => {
   try {
     await reorderDefaultEvents(reorderedIds)
-    // Update saving status for affected events
-    reorderedIds.forEach(id => setEventSavingStatus(id, 'saved'))
+    // Only update saving status for affected events
+    if (affectedIds) {
+      affectedIds.forEach(id => setEventSavingStatus(id, 'saved'))
+    }
   } catch (error) {
     console.error('Error reordering events:', error)
     // Reset local events to match store on error
@@ -99,15 +165,21 @@ const onDragEnd = (event: any) => {
     const startIdx = Math.min(event.oldIndex, event.newIndex)
     const endIdx = Math.max(event.oldIndex, event.newIndex)
     
-    localEvents.value.slice(startIdx, endIdx + 1).forEach(event => {
-      setEventSavingStatus(event.id, 'saving')
+    // Get the IDs of affected events
+    const affectedIds = localEvents.value
+      .slice(startIdx, endIdx + 1)
+      .map(event => event.id)
+    
+    // Set saving status for affected events
+    affectedIds.forEach(id => {
+      setEventSavingStatus(id, 'saving')
     })
     
     // Reset drag state
     isDragging.value = false
     
-    // Update the store with our locally reordered IDs
-    handleReorder(reorderedIds)
+    // Update the store with our locally reordered IDs and pass affected IDs
+    handleReorder(reorderedIds, affectedIds)
   } else {
     // Reset drag state even if nothing moved
     isDragging.value = false
@@ -207,7 +279,17 @@ const formattedTotalDuration = computed(() => {
                   <div class="flex justify-end gap-2 mt-3">
                     <button 
                       class="btn btn-sm btn-ghost" 
-                      @click="deleteDefaultEvent(element.id)"
+                      @click="editEvent(element.id)"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                      </svg>
+                    </button>
+                    <button 
+                      class="btn btn-sm btn-ghost" 
+                      @click="showDeleteConfirm = element.id"
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
@@ -256,23 +338,73 @@ const formattedTotalDuration = computed(() => {
       <dialog class="modal" :class="{ 'modal-open': isNewEventModalOpen }">
         <div class="modal-box">
           <h3 class="text-lg font-bold">{{ t('tripDetail.addEvent') }}</h3>
+          <form @submit.prevent="handleCreateEvent">
+            <div class="py-4">
+              <div class="mb-4 form-control">
+                <input
+                  v-model="newEventName"
+                  type="text"
+                  class="w-full input input-bordered focus:border-primary"
+                  :placeholder="t('tripDetail.eventNamePlaceholder')"
+                  autofocus
+                />
+              </div>
+              <div class="mb-4 form-control">
+                <label class="label">
+                  <span class="font-medium label-text">{{ t('tripDetail.eventDuration') }}</span>
+                  <span class="label-text-alt">{{ formatDuration(newEventDuration) }}</span>
+                </label>
+                <input
+                  v-model.number="newEventDuration"
+                  type="range"
+                  min="5"
+                  max="480"
+                  step="5"
+                  class="range range-primary"
+                />
+              </div>
+            </div>
+            <div class="modal-action">
+              <button type="button" class="btn btn-ghost" @click="isNewEventModalOpen = false">
+                {{ t('common.cancel') }}
+              </button>
+              <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="!newEventName || newEventDuration <= 0"
+              >
+                {{ t('common.add') }}
+              </button>
+            </div>
+          </form>
+        </div>
+        <form method="dialog" class="modal-backdrop">
+          <button @click="isNewEventModalOpen = false">close</button>
+        </form>
+      </dialog>
+
+      <!-- Edit event modal -->
+      <dialog ref="editEventModalRef" class="modal">
+        <div class="modal-box">
+          <h3 class="text-lg font-bold">{{ t('tripDetail.editEvent') }}</h3>
+          
           <div class="py-4">
             <div class="mb-4 form-control">
               <input
-                v-model="newEventName"
+                v-model="editableTitle"
                 type="text"
                 class="w-full input input-bordered focus:border-primary"
                 :placeholder="t('tripDetail.eventNamePlaceholder')"
                 autofocus
               />
             </div>
+
             <div class="mb-4 form-control">
               <label class="label">
-                <span class="font-medium label-text">{{ t('tripDetail.eventDuration') }}</span>
-                <span class="label-text-alt">{{ formatDuration(newEventDuration) }}</span>
+                <span class="label-text-alt">{{ editableDuration ? formatDuration(editableDuration) : '' }}</span>
               </label>
               <input
-                v-model.number="newEventDuration"
+                v-model.number="editableDuration"
                 type="range"
                 min="5"
                 max="480"
@@ -281,21 +413,42 @@ const formattedTotalDuration = computed(() => {
               />
             </div>
           </div>
+
           <div class="modal-action">
-            <button class="btn btn-ghost" @click="isNewEventModalOpen = false">
+            <button class="btn btn-ghost" @click="closeEditEventModal">
               {{ t('common.cancel') }}
             </button>
             <button
               class="btn btn-primary"
-              @click="handleCreateEvent"
-              :disabled="!newEventName || newEventDuration <= 0"
+              @click="saveEvent"
+              :disabled="!editableTitle || !editableDuration"
             >
-              {{ t('common.add') }}
+              {{ t('common.save') }}
             </button>
           </div>
         </div>
-        <form method="dialog" class="modal-backdrop">
-          <button @click="isNewEventModalOpen = false">close</button>
+        <form method="dialog" class="modal-backdrop" @click="closeEditEventModal">
+          <button>close</button>
+        </form>
+      </dialog>
+
+      <!-- Delete confirmation dialog -->
+      <dialog :open="!!showDeleteConfirm" class="modal">
+        <div class="modal-box">
+          <h3 class="text-lg font-bold">{{ t('tripDetail.deleteEvent') }}</h3>
+          <p class="py-4">{{ t('tripDetail.deleteEventConfirm') }}</p>
+          <div class="modal-action">
+            <button class="btn btn-ghost" @click="showDeleteConfirm = null" :disabled="isDeletingEvent">
+              {{ t('common.cancel') }}
+            </button>
+            <button class="btn btn-error" @click="showDeleteConfirm && confirmDeleteEvent(showDeleteConfirm)" :disabled="isDeletingEvent">
+              <span v-if="isDeletingEvent" class="mr-2 loading loading-spinner loading-xs"></span>
+              {{ t('common.delete') }}
+            </button>
+          </div>
+        </div>
+        <form method="dialog" class="modal-backdrop" @click="showDeleteConfirm = null">
+          <button>close</button>
         </form>
       </dialog>
     </div>

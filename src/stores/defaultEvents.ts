@@ -318,8 +318,8 @@ export function useDefaultEvents() {
     if (!user.value || defaultEvents.value.length === 0) return false
 
     try {
-      // Map default events to trip events
-      const tripEvents = defaultEvents.value.map((event, index) => ({
+      // Map default events to trip events - use sortedDefaultEvents to respect order
+      const tripEvents = sortedDefaultEvents.value.map((event, index) => ({
         trip_id: tripId,
         name: event.name,
         duration: event.duration,
