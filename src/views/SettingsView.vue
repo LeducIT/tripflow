@@ -27,12 +27,12 @@ const activeTab = ref('default-events')
 // Modal state
 const isNewEventModalOpen = ref(false)
 const newEventName = ref('')
-const newEventDuration = ref(60) // Default 1 hour
+const newEventDuration = ref('01:00') // Default 1 hour in HH:mm format
 
 // Edit state
 const editingEventId = ref<string | null>(null)
 const editableTitle = ref('')
-const editableDuration = ref<number | null>(null)
+const editableDuration = ref<string>('01:00')
 const editEventModalRef = ref<HTMLDialogElement | null>(null)
 
 // Delete confirmation state
@@ -65,20 +65,34 @@ onMounted(async () => {
   localEvents.value = [...sortedDefaultEvents.value]
 })
 
+// Convert time string (HH:mm) to minutes
+const timeToMinutes = (time: string): number => {
+  const [hours, minutes] = time.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+// Convert minutes to time string (HH:mm)
+const minutesToTime = (minutes: number): string => {
+  const hours = Math.floor(minutes / 60)
+  const mins = minutes % 60
+  return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}`
+}
+
 // Handle new event creation
 const handleCreateEvent = async () => {
-  if (!newEventName.value || newEventDuration.value <= 0) return
+  if (!newEventName.value || !newEventDuration.value) return
 
   try {
+    const durationInMinutes = timeToMinutes(newEventDuration.value)
     const newEvent = await createDefaultEvent({
       name: newEventName.value,
-      duration: newEventDuration.value,
+      duration: durationInMinutes,
       order_index: 0  // Set to 0 to add at the top
     })
 
     // Reset form
     newEventName.value = ''
-    newEventDuration.value = 60
+    newEventDuration.value = '01:00'
     isNewEventModalOpen.value = false
 
     // Update local events list
@@ -95,7 +109,7 @@ const editEvent = (eventId: string) => {
 
   editingEventId.value = eventId
   editableTitle.value = event.name
-  editableDuration.value = event.duration
+  editableDuration.value = minutesToTime(event.duration)
   
   editEventModalRef.value?.showModal()
 }
@@ -111,9 +125,10 @@ const saveEvent = async () => {
   setEventSavingStatus(editingEventId.value, 'saving')
 
   try {
+    const durationInMinutes = timeToMinutes(editableDuration.value)
     const success = await updateDefaultEvent(editingEventId.value, {
       name: editableTitle.value,
-      duration: editableDuration.value
+      duration: durationInMinutes
     })
     if (success) {
       // Update local events list after successful update
@@ -360,15 +375,12 @@ const formattedTotalDuration = computed(() => {
               <div class="mb-4 form-control">
                 <label class="label">
                   <span class="font-medium label-text">{{ t('tripDetail.eventDuration') }}</span>
-                  <span class="label-text-alt">{{ formatDuration(newEventDuration) }}</span>
                 </label>
                 <input
-                  v-model.number="newEventDuration"
-                  type="range"
-                  min="5"
-                  max="480"
-                  step="5"
-                  class="range range-primary"
+                  v-model="newEventDuration"
+                  type="time"
+                  class="w-full input input-bordered focus:border-primary"
+                  step="300"
                 />
               </div>
             </div>
@@ -379,7 +391,7 @@ const formattedTotalDuration = computed(() => {
               <button
                 type="submit"
                 class="btn btn-primary"
-                :disabled="!newEventName || newEventDuration <= 0"
+                :disabled="!newEventName || !newEventDuration"
               >
                 {{ t('common.add') }}
               </button>
@@ -409,15 +421,13 @@ const formattedTotalDuration = computed(() => {
 
             <div class="mb-4 form-control">
               <label class="label">
-                <span class="label-text-alt">{{ editableDuration ? formatDuration(editableDuration) : '' }}</span>
+                <span class="font-medium label-text">{{ t('tripDetail.eventDuration') }}</span>
               </label>
               <input
-                v-model.number="editableDuration"
-                type="range"
-                min="5"
-                max="480"
-                step="5"
-                class="range range-primary"
+                v-model="editableDuration"
+                type="time"
+                class="w-full input input-bordered focus:border-primary"
+                step="300"
               />
             </div>
           </div>

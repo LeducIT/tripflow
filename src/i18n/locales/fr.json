@@ -26,7 +26,7 @@
   "defaultEvents": {
     "addNew": "Ajouter un événement par défaut",
     "namePlaceholder": "Nom de l'événement",
-    "durationPlaceholder": "Durée en minutes"
+    "durationPlaceholder": "Durée"
   },
   "auth": {
     "signIn": "Se connecter",
@@ -63,8 +63,7 @@
     "eventNamePlaceholder": "Entrez le nom de l'événement",
     "eventDescription": "Description",
     "eventDescriptionPlaceholder": "Entrez une description (facultatif)",
-    "eventDuration": "Durée (minutes)",
-    "durationMinutes": "minutes",
+    "eventDuration": "Durée",
     "noEvents": "Aucun événement ajouté pour le moment",
     "noRegularEvents": "Aucun événement régulier ajouté pour le moment",
     "totalDuration": "Durée totale",

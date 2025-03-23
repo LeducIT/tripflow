@@ -19,7 +19,7 @@ const { trip } = useTrip()
 // Edit state
 const isEditing = ref(false)
 const editableTitle = ref('')
-const editableDuration = ref<number | null>(null)
+const editableDuration = ref<string>('00:30')
 const editableTime = ref('')
 const showDeleteConfirm = ref(false)
 const showTimePicker = ref(false)
@@ -27,10 +27,23 @@ const showTimePicker = ref(false)
 const localSaveStatus = ref<'saving' | 'saved' | 'error' | null>(null)
 let saveStatusTimer: ReturnType<typeof setTimeout> | null = null
 
+// Convert time string (HH:mm) to minutes
+const timeToMinutes = (time: string): number => {
+  const [hours, minutes] = time.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+// Convert minutes to time string (HH:mm)
+const minutesToTime = (minutes: number): string => {
+  const hours = Math.floor(minutes / 60)
+  const mins = minutes % 60
+  return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}`
+}
+
 // Initialize editable values
 const initEditableValues = () => {
   editableTitle.value = props.event.title
-  editableDuration.value = props.event.duration_minutes || null
+  editableDuration.value = props.event.duration_minutes ? minutesToTime(props.event.duration_minutes) : '00:30'
 
   // Format time for input
   if (props.event.start_time) {
@@ -125,7 +138,7 @@ const saveChanges = async () => {
   try {
     await updateEvent(props.event.id, {
       title: editableTitle.value,
-      duration_minutes: editableDuration.value || undefined,
+      duration_minutes: timeToMinutes(editableDuration.value),
     })
     localSaveStatus.value = 'saved'
     clearSaveStatus()
@@ -152,7 +165,7 @@ const handleTitleChange = () => {
 }
 
 const handleDurationChange = () => {
-  if (!editableDuration.value || editableDuration.value <= 0) return
+  if (!editableDuration.value) return
 
   localSaveStatus.value = 'saving'
 
@@ -160,7 +173,7 @@ const handleDurationChange = () => {
   const currentStartTime = props.event.start_time
 
   updateEvent(props.event.id, {
-    duration_minutes: editableDuration.value,
+    duration_minutes: timeToMinutes(editableDuration.value),
     // Include current start_time to ensure it's preserved
     ...(currentStartTime && { start_time: currentStartTime })
   })
@@ -301,37 +314,44 @@ const confirmDelete = async () => {
 
       <!-- Editable event content -->
       <div v-if="isEditing">
-        <!-- Time picker (for start/end events) -->
-        <div class="form-control mb-2">
-          <label class="label">
-            <span class="label-text">{{ t('tripDetail.eventTime') }}</span>
-          </label>
-          <input v-model="editableTime" type="time" class="input input-bordered w-full" @change="handleTimeChange" />
-        </div>
+        <form @submit.prevent="saveChanges">
+          <!-- Time picker (for start/end events) -->
+          <div class="form-control mb-2">
+            <label class="label">
+              <span class="label-text">{{ t('tripDetail.eventTime') }}</span>
+            </label>
+            <input v-model="editableTime" type="time" class="input input-bordered w-full" @change="handleTimeChange" />
+          </div>
 
-        <!-- Title input -->
-        <div class="form-control mb-2">
-          <label class="label">
-            <span class="label-text">{{ t('tripDetail.eventName') }}</span>
-          </label>
-          <input v-model="editableTitle" type="text" class="input input-bordered w-full" @input="handleTitleChange" />
-        </div>
+          <!-- Title input -->
+          <div class="form-control mb-2">
+            <label class="label">
+              <span class="label-text">{{ t('tripDetail.eventName') }}</span>
+            </label>
+            <input v-model="editableTitle" type="text" class="input input-bordered w-full" @input="handleTitleChange" />
+          </div>
 
-        <!-- Duration input -->
-        <div class="form-control mb-2">
-          <label class="label">
-            <span class="label-text">{{ t('tripDetail.eventDuration') }}</span>
-          </label>
-          <input v-model.number="editableDuration" type="number" min="1" class="input input-bordered w-full"
-            @change="handleDurationChange" />
-        </div>
+          <!-- Duration input -->
+          <div class="form-control mb-2">
+            <label class="label">
+              <span class="label-text">{{ t('tripDetail.eventDuration') }}</span>
+            </label>
+            <input
+              v-model="editableDuration"
+              type="time"
+              class="input input-bordered w-full"
+              step="300"
+              @change="handleDurationChange"
+            />
+          </div>
 
-        <!-- Save button (for explicit save if needed) -->
-        <div class="mt-4 flex justify-end">
-          <button class="btn btn-primary" @click="saveChanges">
-            {{ t('common.save') }}
-          </button>
-        </div>
+          <!-- Save button (for explicit save if needed) -->
+          <div class="mt-4 flex justify-end">
+            <button type="submit" class="btn btn-primary">
+              {{ t('common.save') }}
+            </button>
+          </div>
+        </form>
       </div>
 
       <!-- Drag handle indicator -->

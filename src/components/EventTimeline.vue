@@ -36,13 +36,13 @@ const { trip, updateTrip } = useTrip()
 // New event form
 const showNewEventForm = ref(false)
 const newEventTitle = ref('')
-const newEventDuration = ref<number>(30) // Default to 30 minutes
+const newEventDuration = ref('00:30') // Default to 30 minutes in HH:mm format
 
 // Edit and delete state
 const editingEventId = ref<string | null>(null)
 const showDeleteConfirm = ref<string | null>(null)
 const editableTitle = ref('')
-const editableDuration = ref<number | null>(null)
+const editableDuration = ref<string>('00:30')
 
 // Modal references
 const newEventModalRef = ref<HTMLDialogElement | null>(null)
@@ -111,6 +111,19 @@ const displayEvents = computed(() => {
   return events
 })
 
+// Convert time string (HH:mm) to minutes
+const timeToMinutes = (time: string): number => {
+  const [hours, minutes] = time.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+// Convert minutes to time string (HH:mm)
+const minutesToTime = (minutes: number): string => {
+  const hours = Math.floor(minutes / 60)
+  const mins = minutes % 60
+  return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}`
+}
+
 // Event editing
 const editEvent = (eventId: string) => {
   const event = events.value.find(e => e.id === eventId)
@@ -118,7 +131,7 @@ const editEvent = (eventId: string) => {
 
   editingEventId.value = eventId
   editableTitle.value = event.title
-  editableDuration.value = event.duration_minutes || null
+  editableDuration.value = event.duration_minutes ? minutesToTime(event.duration_minutes) : '00:30'
   
   editEventModalRef.value?.showModal()
 }
@@ -212,30 +225,25 @@ const handleReorder = async (orderedIds: string[]) => {
 
 // Update the saveEvent function to track individual event saving status
 const saveEvent = async () => {
-  if (!editingEventId.value || !editableTitle.value.trim()) return
+  if (!editingEventId.value || !editableTitle.value.trim() || !editableDuration.value) return
 
-  // Set loading state for save button
+  // Set loading state
   isSavingEvent.value = true
-  
-  // Set saving status
-  setEventSavingStatus(editingEventId.value, 'saving')
 
   try {
-    const success = await updateEvent(editingEventId.value, {
+    const durationInMinutes = timeToMinutes(editableDuration.value)
+    await updateEvent(editingEventId.value, {
       title: editableTitle.value,
-      duration_minutes: editableDuration.value || undefined
+      duration_minutes: durationInMinutes
     })
 
-    // Update status based on result
-    if (success) {
-      setEventSavingStatus(editingEventId.value, 'saved')
-    }
-
-    // Reset edit state and close modal
+    // Close modal
     closeEditEventModal()
 
     // Recalculate event times
-    await recalculateEventTimes()
+    if (trip.value) {
+      await recalculateEventTimes()
+    }
   } finally {
     // Reset loading state
     isSavingEvent.value = false
@@ -262,7 +270,7 @@ const confirmDeleteEvent = async (eventId: string) => {
 // New event modal dialog
 const openNewEventModal = () => {
   newEventTitle.value = ''
-  newEventDuration.value = 30
+  newEventDuration.value = '00:30'
   newEventModalRef.value?.showModal()
 }
 
@@ -289,7 +297,7 @@ const createNewEvent = async () => {
   const eventData: TripEventCreate = {
     trip_id: props.tripId,
     title: newEventTitle.value,
-    duration_minutes: newEventDuration.value,
+    duration_minutes: timeToMinutes(newEventDuration.value),
     type: EventType.REGULAR,
     order_index: newOrderIndex
   }
@@ -700,31 +708,40 @@ const onDragEnd = (event: any) => {
         <div class="modal-box">
           <h3 class="text-lg font-bold">{{ t('tripDetail.addEvent') }}</h3>
           
-          <div class="py-4">
-            <div class="mb-4 form-control">
-              <input v-model="newEventTitle" type="text" class="w-full input input-bordered focus:border-primary"
-                placeholder="Event name" autofocus />
+          <form @submit.prevent="createNewEvent">
+            <div class="py-4">
+              <div class="mb-4 form-control">
+                <input v-model="newEventTitle" type="text" class="w-full input input-bordered focus:border-primary"
+                  placeholder="Event name" autofocus />
+              </div>
+
+              <div class="mb-4 form-control">
+                <label class="label">
+                  <span class="font-medium label-text">{{ t('tripDetail.eventDuration') }}</span>
+                </label>
+                <input
+                  v-model="newEventDuration"
+                  type="time"
+                  class="w-full input input-bordered focus:border-primary"
+                  step="300"
+                />
+              </div>
             </div>
 
-            <div class="mb-4 form-control">
-              <label class="label">
-                <span class="font-medium label-text">{{ t('tripDetail.eventDuration') }}</span>
-                <span class="label-text-alt">{{ formatDuration(newEventDuration, locale) }}</span>
-              </label>
-              <input v-model.number="newEventDuration" type="range" min="5" max="480" step="5"
-                class="range range-primary" />
+            <div class="modal-action">
+              <button type="button" class="btn btn-ghost" @click="closeNewEventModal" :disabled="isAddingEvent">
+                {{ t('common.cancel') }}
+              </button>
+              <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="isAddingEvent || !newEventTitle || !newEventDuration"
+              >
+                <span v-if="isAddingEvent" class="mr-2 loading loading-spinner loading-xs"></span>
+                {{ t('common.add') }}
+              </button>
             </div>
-          </div>
-
-          <div class="modal-action">
-            <button class="btn btn-ghost" @click="closeNewEventModal" :disabled="isAddingEvent">
-              {{ t('common.cancel') }}
-            </button>
-            <button class="btn btn-primary" @click="createNewEvent" :disabled="isAddingEvent">
-              <span v-if="isAddingEvent" class="mr-2 loading loading-spinner loading-xs"></span>
-              {{ t('common.add') }}
-            </button>
-          </div>
+          </form>
         </div>
         <form method="dialog" class="modal-backdrop" @click="closeNewEventModal">
           <button>close</button>
@@ -736,31 +753,40 @@ const onDragEnd = (event: any) => {
         <div class="modal-box">
           <h3 class="text-lg font-bold">{{ t('tripDetail.editEvent') }}</h3>
           
-          <div class="py-4">
-            <div class="mb-4 form-control">
-              <input v-model="editableTitle" type="text" class="w-full input input-bordered focus:border-primary"
-                placeholder="Event name" autofocus />
+          <form @submit.prevent="saveEvent">
+            <div class="py-4">
+              <div class="mb-4 form-control">
+                <input v-model="editableTitle" type="text" class="w-full input input-bordered focus:border-primary"
+                  placeholder="Event name" autofocus />
+              </div>
+
+              <div class="mb-4 form-control">
+                <label class="label">
+                  <span class="font-medium label-text">{{ t('tripDetail.eventDuration') }}</span>
+                </label>
+                <input
+                  v-model="editableDuration"
+                  type="time"
+                  class="w-full input input-bordered focus:border-primary"
+                  step="300"
+                />
+              </div>
             </div>
 
-            <div class="mb-4 form-control">
-              <label class="label">
-                <span class="label-text-alt">{{ formatDuration(editableDuration, locale) }}</span>
-              </label>
-              <br>
-              <input v-model.number="editableDuration" type="range" min="5" max="480" step="5"
-                class="range range-primary" />
+            <div class="modal-action">
+              <button type="button" class="btn btn-ghost" @click="closeEditEventModal" :disabled="isSavingEvent">
+                {{ t('common.cancel') }}
+              </button>
+              <button
+                type="submit"
+                class="btn btn-primary"
+                :disabled="isSavingEvent || !editableTitle || !editableDuration"
+              >
+                <span v-if="isSavingEvent" class="mr-2 loading loading-spinner loading-xs"></span>
+                {{ t('common.save') }}
+              </button>
             </div>
-          </div>
-
-          <div class="modal-action">
-            <button class="btn btn-ghost" @click="closeEditEventModal" :disabled="isSavingEvent">
-              {{ t('common.cancel') }}
-            </button>
-            <button class="btn btn-primary" @click="saveEvent" :disabled="isSavingEvent">
-              <span v-if="isSavingEvent" class="mr-2 loading loading-spinner loading-xs"></span>
-              {{ t('common.save') }}
-            </button>
-          </div>
+          </form>
         </div>
         <form method="dialog" class="modal-backdrop" @click="closeEditEventModal">
           <button>close</button>
@@ -792,46 +818,48 @@ const onDragEnd = (event: any) => {
         <div class="modal-box">
           <h3 class="text-lg font-bold">{{ t('tripDetail.editEndDate') }}</h3>
           
-          <div class="py-4">
-            <!-- Event name -->
-            <div class="mb-4 form-control">
-              <input 
-                v-model="editableEndEventName" 
-                type="text" 
-                class="w-full input input-bordered focus:border-primary"
-                :placeholder="t('tripDetail.endEvent')"
-              />
-            </div>
-          
-            <!-- Date picker -->
-            <div class="mb-4 form-control">
-              <input 
-                v-model="editableEndDate" 
-                type="date" 
-                class="w-full input input-bordered focus:border-primary"
-              />
+          <form @submit.prevent="saveEndEvent">
+            <div class="py-4">
+              <!-- Event name -->
+              <div class="mb-4 form-control">
+                <input 
+                  v-model="editableEndEventName" 
+                  type="text" 
+                  class="w-full input input-bordered focus:border-primary"
+                  :placeholder="t('tripDetail.endEvent')"
+                />
+              </div>
+            
+              <!-- Date picker -->
+              <div class="mb-4 form-control">
+                <input 
+                  v-model="editableEndDate" 
+                  type="date" 
+                  class="w-full input input-bordered focus:border-primary"
+                />
+              </div>
+
+              <!-- Time picker -->
+              <div class="mb-4 form-control">
+                <input 
+                  v-model="editableEndTime" 
+                  type="time" 
+                  step="300" 
+                  class="w-full input input-bordered focus:border-primary"
+                />
+              </div>
             </div>
 
-            <!-- Time picker -->
-            <div class="mb-4 form-control">
-              <input 
-                v-model="editableEndTime" 
-                type="time" 
-                step="300" 
-                class="w-full input input-bordered focus:border-primary"
-              />
+            <div class="modal-action">
+              <button type="button" class="btn btn-ghost" @click="closeEndEventModal" :disabled="isSavingEndEvent">
+                {{ t('common.cancel') }}
+              </button>
+              <button type="submit" class="btn btn-primary" :disabled="isSavingEndEvent">
+                <span v-if="isSavingEndEvent" class="mr-2 loading loading-spinner loading-xs"></span>
+                {{ t('common.save') }}
+              </button>
             </div>
-          </div>
-
-          <div class="modal-action">
-            <button class="btn btn-ghost" @click="closeEndEventModal" :disabled="isSavingEndEvent">
-              {{ t('common.cancel') }}
-            </button>
-            <button class="btn btn-primary" @click="saveEndEvent" :disabled="isSavingEndEvent">
-              <span v-if="isSavingEndEvent" class="mr-2 loading loading-spinner loading-xs"></span>
-              {{ t('common.save') }}
-            </button>
-          </div>
+          </form>
         </div>
         <form method="dialog" class="modal-backdrop" @click="closeEndEventModal">
           <button>close</button>
