@@ -15,7 +15,8 @@
     "lightMode": "Mode Clair",
     "error": "Erreur",
     "success": "Succès",
-    "close": "Fermer"
+    "close": "Fermer",
+    "optional": "Facultatif"
   },
   "auth": {
     "signIn": "Se connecter",
@@ -66,19 +67,20 @@
     "reorderEvents": "Glissez les événements pour les réorganiser",
     "dragging": "Réorganisation des événements...",
     "dateFromEndEvent": "Date basée sur la fin du trajet",
-    "tripStartsAt": "Le voyage commence le",
-    "tripName": "Nom du voyage",
-    "deleteTrip": "Supprimer le voyage",
-    "deleteTripConfirm": "Êtes-vous sûr de vouloir supprimer ce voyage ? Cette action ne peut pas être annulée.",
-    "endEvent": "Fin du voyage",
+    "tripStartsAt": "Le trajet commence le",
+    "tripName": "Nom du trajet",
+    "deleteTrip": "Supprimer le trajet",
+    "deleteTripConfirm": "Êtes-vous sûr de vouloir supprimer ce trajet ? Cette action ne peut pas être annulée.",
+    "endEvent": "Fin du trajet",
     "duration": "Durée",
-    "title": "Détails du voyage",
+    "title": "Détails du trajet",
     "startTimeInfo": "Calculée en fonction des événements",
     "editEndDate": "Modifier la date et l'heure de fin",
     "endDate": "Date de fin",
     "endTime": "Heure de fin",
     "leaveEmptyForDefault": "Laissez vide pour utiliser le nom par défaut",
-    "mobileDragInstructions": "Maintenez et faites glisser l'icône ☰ pour réorganiser les événements"
+    "mobileDragInstructions": "Maintenez et faites glisser l'icône ☰ pour réorganiser les événements",
+    "defaultEndEvent": "Décollage"
   },
   "validation": {
     "titleRequired": "Le titre du trajet est requis",

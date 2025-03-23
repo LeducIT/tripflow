@@ -16,6 +16,11 @@ const formError = ref('')
 const modalRef = ref<HTMLDialogElement | null>(null)
 const showPastTrips = ref(false)
 
+// End event form state
+const newEndEventName = ref('')
+const newEndEventDate = ref('')
+const newEndEventTime = ref('')
+
 // Format date for display respecting current locale
 const formatTripDate = (dateStr: string) => {
   return formatDate(dateStr, 'PPP', locale.value)
@@ -36,6 +41,25 @@ const openCreateTripModal = () => {
   // Reset the form first
   newTripTitle.value = ''
   formError.value = ''
+  
+  // Set default end event values
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  tomorrow.setHours(10, 0, 0, 0) // Set to 10:00 AM tomorrow
+  
+  // Format date (YYYY-MM-DD)
+  const year = tomorrow.getFullYear()
+  const month = String(tomorrow.getMonth() + 1).padStart(2, '0')
+  const day = String(tomorrow.getDate()).padStart(2, '0')
+  newEndEventDate.value = `${year}-${month}-${day}`
+  
+  // Format time (HH:MM)
+  const hours = String(tomorrow.getHours()).padStart(2, '0')
+  const minutes = String(tomorrow.getMinutes()).padStart(2, '0')
+  newEndEventTime.value = `${hours}:${minutes}`
+  
+  // Default end event name based on locale
+  newEndEventName.value = t('tripDetail.defaultEndEvent')
   
   // Show the modal using the ref
   if (modalRef.value) {
@@ -62,10 +86,23 @@ const handleCreateTrip = async () => {
   isSaving.value = true
 
   try {
-    const trip = await createTrip(newTripTitle.value)
+    // Parse the date and time inputs to create a Date object
+    const [year, month, day] = newEndEventDate.value.split('-').map(Number)
+    const [hours, minutes] = newEndEventTime.value.split(':').map(Number)
+    const endDate = new Date(year, month - 1, day, hours, minutes)
+    
+    // Get the end event name (or undefined if empty)
+    const endEventName = newEndEventName.value.trim() || undefined
+    
+    // Create the trip with all the provided details
+    const trip = await createTrip(newTripTitle.value, endDate.toISOString(), endEventName)
+    
     if (trip) {
       // Reset form
       newTripTitle.value = ''
+      newEndEventName.value = ''
+      newEndEventDate.value = ''
+      newEndEventTime.value = ''
       
       // Close the modal
       closeModal()
@@ -196,6 +233,40 @@ watch(locale, () => {
           <div class="form-control">
             <input v-model="newTripTitle" type="text" class="w-full input input-bordered"
               :placeholder="t('trips.tripTitle')" autofocus />
+          </div>
+
+          <div class="divider">{{ t('tripDetail.endEvent') }}</div>
+          
+          <!-- End Event Name -->
+          <div class="form-control">
+            <input 
+              v-model="newEndEventName" 
+              type="text" 
+              class="w-full input input-bordered"
+              :placeholder="t('tripDetail.eventName') + ' (' + t('common.optional') + ')'" 
+            />
+          </div>
+          
+          <!-- End Event Date -->
+          <div class="form-control">
+            <input 
+              v-model="newEndEventDate" 
+              type="date" 
+              class="w-full input input-bordered" 
+              :placeholder="t('tripDetail.endDate')"
+              required
+            />
+          </div>
+          
+          <!-- End Event Time -->
+          <div class="form-control">
+            <input 
+              v-model="newEndEventTime" 
+              type="time" 
+              class="w-full input input-bordered" 
+              :placeholder="t('tripDetail.endTime')"
+              required
+            />
           </div>
 
           <div v-if="formError" class="mt-2 text-sm text-error">

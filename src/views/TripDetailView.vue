@@ -122,7 +122,7 @@ watch(locale, () => {
 <template>
   <div class="pt-4">
     <!-- Loading indicator -->
-    <div v-if="loading && !trip" class="flex justify-center p-8">
+    <div v-if="loading && !trip && !events" class="flex justify-center p-8">
       <span class="loading loading-spinner loading-lg"></span>
     </div>
 

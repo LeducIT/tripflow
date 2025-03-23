@@ -56,41 +56,44 @@ export function useTrips() {
     }
   }
 
-  // Create a new trip with an end_date
-  async function createTrip(title: string) {
+  // Create a new trip with an end_date and optional end_event_name
+  async function createTrip(title: string, endDateIsoString?: string, endEventName?: string) {
     if (!user.value) return null
 
     loading.value = true
     error.value = null
 
     try {
-      // Default time for trip end date
-      const tomorrow = new Date()
-      tomorrow.setDate(tomorrow.getDate() + 1)
-      const endDate = new Date(tomorrow)
-      endDate.setHours(15, 0, 0, 0) // 3:00 PM tomorrow
-
-      // Create trip with end_date
-      const newTrip = {
-        user_id: user.value.id,
-        title,
-        end_date: endDate.toISOString()
+      // Default time for trip end date if none provided
+      let end_date = null
+      if (endDateIsoString) {
+        end_date = endDateIsoString
+      } else {
+        const tomorrow = new Date()
+        tomorrow.setDate(tomorrow.getDate() + 1)
+        end_date = tomorrow.toISOString()
       }
 
-      const { data: tripData, error: tripErr } = await supabase
+      const { data, error: supabaseError } = await supabase
         .from('trips')
-        .insert(newTrip)
-        .select()
+        .insert([
+          {
+            title,
+            user_id: user.value.id,
+            end_date,
+            end_event_name: endEventName
+          }
+        ])
+        .select('*')
         .single()
 
-      if (tripErr) throw tripErr
+      if (supabaseError) throw supabaseError
 
-      // Add to local trips array
-      if (tripData) {
-        trips.value = [...trips.value, tripData]
-        return tripData
+      if (data) {
+        // Add the new trip to the trips array
+        trips.value.unshift(data)
+        return data
       }
-
       return null
     } catch (err) {
       console.error('Error creating trip:', err)
