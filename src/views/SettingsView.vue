@@ -73,7 +73,7 @@ const handleCreateEvent = async () => {
     const newEvent = await createDefaultEvent({
       name: newEventName.value,
       duration: newEventDuration.value,
-      order_index: sortedDefaultEvents.value.length + 1
+      order_index: 0  // Set to 0 to add at the top
     })
 
     // Reset form
@@ -111,11 +111,15 @@ const saveEvent = async () => {
   setEventSavingStatus(editingEventId.value, 'saving')
 
   try {
-    await updateDefaultEvent(editingEventId.value, {
+    const success = await updateDefaultEvent(editingEventId.value, {
       name: editableTitle.value,
       duration: editableDuration.value
     })
-    setEventSavingStatus(editingEventId.value, 'saved')
+    if (success) {
+      // Update local events list after successful update
+      localEvents.value = [...sortedDefaultEvents.value]
+      setEventSavingStatus(editingEventId.value, 'saved')
+    }
   } catch (error) {
     console.error('Error updating event:', error)
   }
@@ -128,7 +132,11 @@ const confirmDeleteEvent = async (eventId: string) => {
   isDeletingEvent.value = true
 
   try {
-    await deleteDefaultEvent(eventId)
+    const success = await deleteDefaultEvent(eventId)
+    if (success) {
+      // Update local events list after successful deletion
+      localEvents.value = [...sortedDefaultEvents.value]
+    }
     showDeleteConfirm.value = null
   } finally {
     isDeletingEvent.value = false
