@@ -29,9 +29,30 @@ const isNewEventModalOpen = ref(false)
 const newEventName = ref('')
 const newEventDuration = ref(60) // Default 1 hour
 
+// Track saving status of individual events with a Map
+const eventSavingStatus = ref(new Map<string, 'saving' | 'saved' | null>())
+
+// Local events for drag and drop
+const localEvents = ref([...sortedDefaultEvents.value])
+const isDragging = ref(false)
+
+// Method to set saving status for an event
+const setEventSavingStatus = (eventId: string, status: 'saving' | 'saved' | null) => {
+  eventSavingStatus.value.set(eventId, status)
+  if (status === 'saved') {
+    // Clear saved status after 2 seconds
+    setTimeout(() => {
+      if (eventSavingStatus.value.get(eventId) === 'saved') {
+        eventSavingStatus.value.set(eventId, null)
+      }
+    }, 2000)
+  }
+}
+
 // Load default events on mount
 onMounted(async () => {
   await fetchDefaultEvents()
+  localEvents.value = [...sortedDefaultEvents.value]
 })
 
 // Handle new event creation
@@ -51,9 +72,46 @@ const handleCreateEvent = async () => {
 }
 
 // Handle event reordering
-const handleReorder = async (e: any) => {
-  const newOrder = e.moved ? e.moved : e
-  await reorderDefaultEvents(sortedDefaultEvents.value.map(event => event.id))
+const handleReorder = async (reorderedIds: string[]) => {
+  try {
+    await reorderDefaultEvents(reorderedIds)
+    // Update saving status for affected events
+    reorderedIds.forEach(id => setEventSavingStatus(id, 'saved'))
+  } catch (error) {
+    console.error('Error reordering events:', error)
+    // Reset local events to match store on error
+    localEvents.value = [...sortedDefaultEvents.value]
+  }
+}
+
+// Drag handlers
+const onDragStart = () => {
+  isDragging.value = true
+}
+
+const onDragEnd = (event: any) => {
+  // Only update if the item actually moved
+  if (event.oldIndex !== event.newIndex) {
+    // Get the current reordered array of IDs
+    const reorderedIds = localEvents.value.map(event => event.id)
+    
+    // Set saving status for affected events
+    const startIdx = Math.min(event.oldIndex, event.newIndex)
+    const endIdx = Math.max(event.oldIndex, event.newIndex)
+    
+    localEvents.value.slice(startIdx, endIdx + 1).forEach(event => {
+      setEventSavingStatus(event.id, 'saving')
+    })
+    
+    // Reset drag state
+    isDragging.value = false
+    
+    // Update the store with our locally reordered IDs
+    handleReorder(reorderedIds)
+  } else {
+    // Reset drag state even if nothing moved
+    isDragging.value = false
+  }
 }
 
 // Open new event modal
@@ -75,9 +133,9 @@ const formattedTotalDuration = computed(() => {
 </script>
 
 <template>
-  <div class="container px-4 mt-4 mx-auto">
+  <div class="container px-4 mx-auto">
     <!-- Tabs -->
-    <div class="mb-4 tabs tabs-lift">
+    <div class="mb-4 tabs">
       <a class="tab tab-bordered" :class="{ 'tab-active': activeTab === 'default-events' }"
         @click="activeTab = 'default-events'">
         {{ t('settings.defaultEvents') }}
@@ -86,21 +144,13 @@ const formattedTotalDuration = computed(() => {
 
     <!-- Default Events Tab -->
     <div v-if="activeTab === 'default-events'" class="fade-in">
-      <!-- Add Event Button -->
-      <button class="mb-4 btn btn-primary" @click="openNewEventModal">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-        </svg>
-        {{ t('tripDetail.addEvent') }}
-      </button>
-
       <!-- Stats card -->
-      <div class="w-full mb-8 shadow stats">
+      <div class="w-full shadow stats stats-vertical md:stats-horizontal">
         <div class="stat">
-          <div class="text-primary stat-title">{{ t('tripDetail.totalDuration') }}</div>
+          <div class="stat-title text-primary">{{ t('tripDetail.totalDuration') }}</div>
           <div class="stat-value">{{ formattedTotalDuration }}</div>
           <div class="stat-desc">
-            <svg xmlns="http://www.w3.org/2000/svg" class="inline-block w-4 h-4 mr-1 translate-y-[-1.5px]" fill="none" viewBox="0 0 24 24"
+            <svg xmlns="http://www.w3.org/2000/svg" class="inline-block w-4 h-4 mr-1 translate-y-[-2px]" fill="none" viewBox="0 0 24 24"
               stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -115,45 +165,65 @@ const formattedTotalDuration = computed(() => {
       <!-- Events list -->
       <div class="relative">
         <Draggable
-          v-model="sortedDefaultEvents"
+          v-model="localEvents"
           group="events"
-          @end="handleReorder"
+          @start="onDragStart"
+          @end="onDragEnd"
           item-key="id"
           handle=".drag-handle"
+          ghost-class="ghost-card"
+          chosen-class="chosen-card"
+          drag-class="dragging-card"
         >
           <template #item="{ element }">
-            <div class="relative pl-6 my-4 transition-shadow duration-300 shadow-md card bg-base-100 hover:shadow-lg" :class="[
-              'border-l-4',
-              'border-l-primary'
-            ]">
-              <!-- Timeline dot indicator -->
-              <div
-                class="absolute w-4 h-4 transform -translate-y-1/2 border-2 border-white rounded-full shadow-sm -left-2 top-1/2 bg-primary">
-              </div>
-
-              <div class="flex items-center card-body">
-                <!-- Event details -->
-                <div class="flex-1">
-                  <h3 class="card-title">{{ element.name }}</h3>
-                  <p class="text-base-content/70">{{ formatDuration(element.duration) }}</p>
-                </div>
-
-                <!-- Actions -->
-                <div class="flex items-center gap-2">
-                  <!-- Drag handle -->
-                  <div class="p-2 text-base-content/30 drag-handle">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
-                    </svg>
+            <div class="mb-4">
+              <div class="!pb-3 !pt-4 transition-all shadow-md card bg-base-100 hover:shadow-lg">
+                <div class="relative">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <!-- Duration badge -->
+                    <div class="px-4 py-2 text-sm font-medium badge badge-lg bg-secondary/10 text-secondary border-secondary">
+                      {{ formatDuration(element.duration) }}
+                    </div>
                   </div>
-                  <button
-                    class="btn btn-ghost btn-sm"
-                    @click="deleteDefaultEvent(element.id)"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                  </button>
+                  
+                  <!-- Title with saving indicator -->
+                  <div class="flex items-center mt-2">
+                    <h3 class="text-lg font-bold text-left">{{ element.name }}</h3>
+                    
+                    <!-- Subtle saving indicator next to title - text hidden on mobile -->
+                    <span v-if="eventSavingStatus.get(element.id) === 'saving'" class="flex items-center ml-2 text-xs text-info">
+                      <span class="mr-1 loading loading-spinner loading-xs"></span>
+                      <span class="hidden sm:inline">{{ t('notifications.saving') }}</span>
+                    </span>
+                    <span v-else-if="eventSavingStatus.get(element.id) === 'saved'" class="flex items-center ml-2 text-xs text-success">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                      </svg>
+                      <span class="hidden sm:inline">{{ t('notifications.saved') }}</span>
+                    </span>
+                  </div>
+
+                  <!-- Action buttons -->
+                  <div class="flex justify-end gap-2 mt-3">
+                    <button 
+                      class="btn btn-sm btn-ghost" 
+                      @click="deleteDefaultEvent(element.id)"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                    <!-- Drag handle -->
+                    <button class="btn btn-sm btn-ghost drag-handle touch-manipulation cursor-grab active:cursor-grabbing">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M4 8h16M4 16h16" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -171,31 +241,48 @@ const formattedTotalDuration = computed(() => {
         </div>
       </div>
 
+      <!-- Add event FAB -->
+      <button 
+        class="fixed z-10 w-16 h-16 text-2xl shadow-lg btn btn-primary btn-circle bottom-8 right-8"
+        @click="openNewEventModal"
+        aria-label="Add new default event"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+        </svg>
+      </button>
+
       <!-- New event modal -->
       <dialog class="modal" :class="{ 'modal-open': isNewEventModalOpen }">
         <div class="modal-box">
-          <h3 class="text-lg font-bold">{{ t('defaultEvents.addNew') }}</h3>
+          <h3 class="text-lg font-bold">{{ t('tripDetail.addEvent') }}</h3>
           <div class="py-4">
-            <div class="form-control">
+            <div class="mb-4 form-control">
               <input
                 v-model="newEventName"
                 type="text"
-                :placeholder="t('defaultEvents.namePlaceholder')"
-                class="w-full input input-bordered"
+                class="w-full input input-bordered focus:border-primary"
+                :placeholder="t('tripDetail.eventNamePlaceholder')"
+                autofocus
               />
             </div>
-            <div class="mt-4 form-control">
+            <div class="mb-4 form-control">
+              <label class="label">
+                <span class="font-medium label-text">{{ t('tripDetail.eventDuration') }}</span>
+                <span class="label-text-alt">{{ formatDuration(newEventDuration) }}</span>
+              </label>
               <input
-                v-model="newEventDuration"
-                type="number"
-                min="1"
-                :placeholder="t('defaultEvents.durationPlaceholder')"
-                class="w-full input input-bordered"
+                v-model.number="newEventDuration"
+                type="range"
+                min="5"
+                max="480"
+                step="5"
+                class="range range-primary"
               />
             </div>
           </div>
           <div class="modal-action">
-            <button class="btn" @click="isNewEventModalOpen = false">
+            <button class="btn btn-ghost" @click="isNewEventModalOpen = false">
               {{ t('common.cancel') }}
             </button>
             <button
@@ -216,6 +303,38 @@ const formattedTotalDuration = computed(() => {
 </template>
 
 <style scoped>
+/* Remove timeline-specific styles and add card styles */
+.event-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Add visual connection between cards */
+.event-cards > div {
+  position: relative;
+}
+
+.event-cards > div:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 1.5rem;
+  top: 100%;
+  height: 0.5rem;
+  width: 2px;
+  background-color: rgba(var(--color-base-300), 0.5);
+}
+
+/* Transition effects */
+.card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+}
+
+/* Drag handle styling */
 .drag-handle {
   cursor: grab;
   touch-action: none;
@@ -230,5 +349,42 @@ const formattedTotalDuration = computed(() => {
 
 .drag-handle:active {
   cursor: grabbing;
+}
+
+/* Ghost classes for draggable */
+.ghost-card {
+  opacity: 0.5;
+  background: var(--b2, hsl(var(--b2)));
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+}
+
+.chosen-card {
+  box-shadow: 0 0 15px rgba(0, 0, 0, 0.3);
+  z-index: 10;
+  transform: scale(1.01);
+}
+
+.dragging-card {
+  opacity: 0.8;
+}
+
+/* Mobile responsive touch handling */
+@media (max-width: 768px) {
+  .drag-handle {
+    padding: 0.5rem;
+  }
+}
+
+.fade-in {
+  animation: fadeIn 0.3s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 </style> 
