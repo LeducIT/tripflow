@@ -525,11 +525,11 @@ const onDragEnd = (event: any) => {
     <!-- Events display -->
     <div v-else>
       <!-- Hero section for trip start and duration - Show even when there are no events -->
-      <div class="w-full shadow stats stats-vertical md:stats-horizontal">
+      <div class="w-full shadow stats stats-vertical md:stats-horizontal mb-2">
         <!-- Trip Start Date and Time - Always show if we have trip data -->
-        <div v-if="displayStartTime" class="stat">
+        <div v-if="displayStartTime" class="stat py-2">
           <div class="stat-title text-primary">{{ t('tripDetail.tripStartsAt') }}</div>
-          <div class="stat-value">{{ formatTime(displayStartTime, locale) }}</div>
+          <div class="stat-value text-2xl">{{ formatTime(displayStartTime, locale) }}</div>
           <div class="stat-desc">
             <svg xmlns="http://www.w3.org/2000/svg" class="inline-block w-4 h-4 mr-1 translate-y-[-2px]" fill="none" viewBox="0 0 24 24"
               stroke="currentColor">
@@ -541,9 +541,9 @@ const onDragEnd = (event: any) => {
         </div>
 
         <!-- Total duration display - Show "0 minutes" when no events -->
-        <div class="stat">
+        <div class="stat py-2">
           <div class="stat-title text-secondary">{{ t('tripDetail.totalDuration') }}</div>
-          <div class="stat-value">
+          <div class="stat-value text-2xl">
             {{ regularEvents.length > 0 ? formattedTotalDuration : formatDuration(0, locale) }}
           </div>
           <div class="stat-desc">
@@ -562,7 +562,7 @@ const onDragEnd = (event: any) => {
       <!-- Timeline or empty state based on whether we have events -->
       <template v-if="displayEvents.length > 0">
         <!-- Cards instead of timeline -->
-        <div class="my-4 event-cards">
+        <div class="event-cards">
           <!-- Regular event cards with draggable -->
           <draggable 
             v-model="localEvents" 
@@ -579,26 +579,26 @@ const onDragEnd = (event: any) => {
             @end="onDragEnd"
           >
             <template #item="{ element: event, index }">
-              <div class="mb-4">
-                <div class="!pb-3 !pt-4 transition-all shadow-md card bg-base-100 hover:shadow-lg">
+              <div class="mb-2">
+                <div class="!py-2 transition-all shadow-md card bg-base-100 hover:shadow-lg">
                   <div class="p-0 card-body">
                     <!-- Event content -->
-                    <div class="relative">
+                    <div class="relative px-4">
                       <div class="flex flex-wrap items-center gap-2">
                         <!-- Date/time badge -->
-                        <div class="px-4 py-2 text-sm font-medium badge badge-lg bg-primary/10 text-primary border-primary">
+                        <div class="px-3 py-1 text-sm font-medium badge badge-lg bg-primary/10 text-primary border-primary">
                           {{ formatTime(event.start_time, locale) }}
                         </div>
                         <!-- Duration badge for regular events -->
                         <div v-if="event.duration_minutes"
-                          class="px-4 py-2 text-sm font-medium badge badge-lg bg-secondary/10 text-secondary border-secondary">
+                          class="px-3 py-1 text-sm font-medium badge badge-lg bg-secondary/10 text-secondary border-secondary">
                           {{ formatDuration(event.duration_minutes, locale) }}
                         </div>
                       </div>
                       
                       <!-- Title with saving indicator -->
-                      <div class="flex items-center mt-2">
-                        <h3 class="text-lg font-bold text-left">{{ event.title }}</h3>
+                      <div class="flex items-center mt-1">
+                        <h3 class="text-base font-bold text-left">{{ event.title }}</h3>
                         
                         <!-- Subtle saving indicator next to title - text hidden on mobile -->
                         <span v-if="eventSavingStatus.get(event.id) === 'saving'" class="flex items-center ml-2 text-xs text-info">
@@ -614,24 +614,24 @@ const onDragEnd = (event: any) => {
                       </div>
 
                       <!-- Action buttons -->
-                      <div class="flex justify-end gap-2 mt-3">
-                        <button class="btn btn-sm btn-ghost" @click="showDeleteConfirm = event.id">
-                          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                      <div class="flex justify-end gap-1 mt-1">
+                        <button class="btn btn-sm btn-ghost btn-square" @click="showDeleteConfirm = event.id">
+                          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                               d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                           </svg>
                         </button>
-                        <button class="btn btn-sm btn-ghost" @click="editEvent(event.id)">
-                          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                        <button class="btn btn-sm btn-ghost btn-square" @click="editEvent(event.id)">
+                          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                               d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                           </svg>
                         </button>
                         <!-- Drag handle - enabled now -->
-                        <button class="btn btn-sm btn-ghost drag-handle touch-manipulation cursor-grab active:cursor-grabbing">
-                          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                        <button class="btn btn-sm btn-ghost btn-square drag-handle touch-manipulation cursor-grab active:cursor-grabbing">
+                          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                               d="M4 8h16M4 16h16" />
@@ -646,21 +646,21 @@ const onDragEnd = (event: any) => {
           </draggable>
           
           <!-- End event card - fixed at the end -->
-          <div v-if="displayEvents.find(e => e.id === 'end-virtual-event')" class="mb-4">
-            <div class="!pb-3 !pt-4 transition-all border-b-4 shadow-md card bg-base-100 hover:shadow-lg border-primary">
+          <div v-if="displayEvents.find(e => e.id === 'end-virtual-event')" class="mb-2">
+            <div class="!py-2 transition-all border-b-4 shadow-md card bg-base-100 hover:shadow-lg border-primary">
               <div class="p-0 card-body">
                 <!-- End event content -->
-                <div class="relative">
+                <div class="relative px-4">
                   <div class="flex flex-wrap items-center gap-2">
                     <!-- Date/time badge -->
-                    <div class="px-4 py-2 text-sm font-medium badge badge-lg bg-primary/10 text-primary border-primary">
+                    <div class="px-3 py-1 text-sm font-medium badge badge-lg bg-primary/10 text-primary border-primary">
                       {{ formatTime(displayEvents.find(e => e.id === 'end-virtual-event')?.start_time, locale) }}
                     </div>
                   </div>
                   
                   <!-- Title with saving indicator -->
-                  <div class="flex items-center mt-2">
-                    <h3 class="text-lg font-bold text-left">{{ displayEvents.find(e => e.id === 'end-virtual-event')?.title }}</h3>
+                  <div class="flex items-center mt-1">
+                    <h3 class="text-base font-bold text-left">{{ displayEvents.find(e => e.id === 'end-virtual-event')?.title }}</h3>
                     
                     <!-- Subtle saving indicator next to title - text hidden on mobile -->
                     <span v-if="eventSavingStatus.get('end-virtual-event') === 'saving'" class="flex items-center ml-2 text-xs text-info">
@@ -676,9 +676,9 @@ const onDragEnd = (event: any) => {
                   </div>
                   
                   <!-- Action buttons -->
-                  <div class="flex justify-end gap-2 mt-3">
-                    <button class="btn btn-sm btn-ghost" @click="editEndEvent">
-                      <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
+                  <div class="flex justify-end gap-1 mt-1">
+                    <button class="btn btn-sm btn-ghost btn-square" @click="editEndEvent">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                           d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -884,7 +884,7 @@ const onDragEnd = (event: any) => {
 .event-cards {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.25rem;
 }
 
 /* Add visual connection between cards */
@@ -897,7 +897,7 @@ const onDragEnd = (event: any) => {
   position: absolute;
   left: 1.5rem;
   top: 100%;
-  height: 0.5rem;
+  height: 0.25rem;
   width: 2px;
   background-color: rgba(var(--color-base-300), 0.5);
 }
@@ -908,7 +908,7 @@ const onDragEnd = (event: any) => {
 }
 
 .card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 
 /* Drag handle styling */
@@ -917,8 +917,8 @@ const onDragEnd = (event: any) => {
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
-  min-height: 40px;
-  min-width: 40px;
+  min-height: 32px;
+  min-width: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -948,7 +948,7 @@ const onDragEnd = (event: any) => {
 /* Mobile responsive touch handling */
 @media (max-width: 768px) {
   .drag-handle {
-    padding: 0.5rem;
+    padding: 0.25rem;
   }
 }
 </style>
