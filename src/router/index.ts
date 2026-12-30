@@ -1,5 +1,11 @@
-import { ref } from 'vue'
-import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
+import { shallowRef } from 'vue'
+import {
+  createRouter,
+  createWebHistory,
+  isNavigationFailure,
+  NavigationFailureType,
+  type RouteLocationNormalized
+} from 'vue-router'
 import { loadUser } from '../stores/auth'
 import supabase from '../supabase'
 
@@ -43,9 +49,12 @@ const router = createRouter({
 })
 
 /** The page that could not be opened, until another one opens. App.vue offers to try again. */
-export const failedPage = ref<RouteLocationNormalized | null>(null)
+export const failedPage = shallowRef<RouteLocationNormalized | null>(null)
 
 let latest: RouteLocationNormalized | undefined
+
+/** False once anything else was asked for, even if that is still loading */
+export const isLatest = (page: RouteLocationNormalized) => page === latest
 
 // Supabase has read these by now. Left in the URL, they would be read again on a reload, and an
 // expired token or an old error signs the user out.
@@ -75,10 +84,13 @@ router.beforeEach(async (to) => {
 })
 
 router.onError((_error, to) => {
-  if (to === latest) failedPage.value = to
+  if (isLatest(to)) failedPage.value = to
 })
-router.afterEach((_to, _from, failure) => {
-  if (!failure) failedPage.value = null
+router.afterEach((to, _from, failure) => {
+  // Asking for the page that is already open means staying there
+  if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) return
+  latest = to
+  failedPage.value = null
 })
 
 supabase.auth.onAuthStateChange((event, session) => {

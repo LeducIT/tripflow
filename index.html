@@ -19,23 +19,42 @@
     // Until the app has started, nothing else can report a failure. The usual cause is a build file
     // that is missing, or that the browser stored wrongly (see src/utils/reload.ts). Download it again
     // and reload once. If that does not help, say so instead of leaving the page empty.
-    window.addEventListener('error', async function onStartError(event) {
-      const boot = document.getElementById('boot')
-      if (document.getElementById('app') && !boot) return
+    const hasStarted = () => document.getElementById('app') && !document.getElementById('boot')
+
+    // Gives up after 5 seconds, so that a stalled connection does not hold up what comes next
+    const download = (url) => {
+      const controller = new AbortController()
+      setTimeout(() => controller.abort(), 5000)
+      return fetch(url, { cache: 'reload', signal: controller.signal }).then((file) => file.blob()).catch(() => {})
+    }
+
+    window.addEventListener('error', async function onStartError({ target }) {
+      // The app starts without its stylesheet too, and a reload could then lose an edit. Attach the
+      // stylesheet again instead. It is the first one, because views add theirs after it.
+      if (target === document.querySelector('link[rel="stylesheet"]')) {
+        if (target.dataset.retried) return
+        await download(target.href)
+        const link = target.cloneNode()
+        link.dataset.retried = 'true'
+        target.replaceWith(link)
+        return
+      }
+
+      if (hasStarted()) return
       window.removeEventListener('error', onStartError, true)
 
-      const url = event.target.src || event.target.href
-      const refresh = () => url ? fetch(url, { cache: 'reload' }).then((file) => file.blob()).catch(() => {}) : null
+      const refresh = () => target.src && download(target.src)
       try {
         if (!sessionStorage.getItem('tripflow-start-retry')) {
           await refresh()
-          sessionStorage.setItem('tripflow-start-retry', '1') // Last, because the app may have started meanwhile
+          if (hasStarted()) return
+          sessionStorage.setItem('tripflow-start-retry', '1')
           return window.location.reload()
         }
       } catch {} // Storage is blocked
 
       const show = () => {
-        if (!document.getElementById('boot')) return // The app started after all
+        if (hasStarted()) return
         let language = navigator.language
         try { language = localStorage.getItem('language') || language } catch {}
         const isFrench = language.startsWith('fr')
@@ -44,8 +63,10 @@
         app.querySelector('p').textContent = isFrench
           ? 'Impossible de charger TripFlow. Vérifiez votre connexion et réessayez.'
           : 'TripFlow could not be loaded. Check your connection and try again.'
-        app.querySelector('button').textContent = isFrench ? 'Réessayer' : 'Try again'
-        app.querySelector('button').onclick = async () => {
+        const button = app.querySelector('button')
+        button.textContent = isFrench ? 'Réessayer' : 'Try again'
+        button.onclick = async () => {
+          button.disabled = true
           await refresh()
           window.location.reload()
         }
@@ -57,13 +78,39 @@
     // Runs before the stylesheet paints, so a saved dark theme never flashes white.
     document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light'
   </script>
+  <style>
+    /* The start indicator must show even if the stylesheet does not load. Keep .spinner the same as in
+       src/style.css, which comes later and wins. */
+    #boot {
+      display: grid;
+      place-items: center;
+      min-height: 80vh;
+      min-height: 80dvh;
+      font-size: 24px;
+    }
+
+    .spinner {
+      box-sizing: border-box;
+      display: inline-block;
+      width: 1.125em;
+      height: 1.125em;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
 </head>
 
 <body>
   <div id="app">
     <!-- Replaced when the app starts -->
-    <div id="boot" class="grid place-items-center min-h-[80dvh]">
-      <span class="text-2xl spinner text-muted" aria-hidden="true"></span>
+    <div id="boot">
+      <span class="spinner text-muted" aria-hidden="true"></span>
     </div>
   </div>
   <script type="module" src="/src/main.ts"></script>

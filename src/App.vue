@@ -4,12 +4,11 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import AppHeader from './components/layout/AppHeader.vue'
 import UnsavedNotice from './components/UnsavedNotice.vue'
-import { useAppUpdate } from './composables/useAppUpdate'
+import { recoverPage, useAppUpdate } from './composables/useAppUpdate'
 import { failedPage } from './router'
 import { useAuth } from './stores/auth'
-import { saveEdits } from './stores/edits'
 import { useTheme } from './stores/theme'
-import { openAsNewPage, refreshFiles } from './utils/reload'
+import { openAsNewPage } from './utils/reload'
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -20,8 +19,9 @@ useTheme()
 
 useAppUpdate()
 
-// Until the first page has opened, RouterView renders nothing
-const hasPage = computed(() => route.matched.length > 0)
+// Until the first page has opened, RouterView renders nothing. After signing out, it keeps the old
+// page until the login page has loaded, and that page must not be shown.
+const hasPage = computed(() => route.matched.length > 0 && (!!user.value || !route.meta.requiresAuth))
 
 const isRetrying = ref(false)
 const retry = async () => {
@@ -29,12 +29,8 @@ const retry = async () => {
   if (!page) return
 
   isRetrying.value = true
-  if (await saveEdits()) {
-    await refreshFiles()
-    // Before the first page, the URL is still the one that was asked for, with any sign-in tokens
-    if (hasPage.value) openAsNewPage(page.fullPath)
-    else window.location.reload()
-  }
+  // Before the first page, the URL is still the one that was asked for, with any sign-in tokens
+  await recoverPage(page, () => openAsNewPage(route.matched.length ? page.fullPath : undefined))
   isRetrying.value = false
 }
 
@@ -64,7 +60,7 @@ watchEffect(() => {
     <span class="text-2xl spinner text-muted" aria-hidden="true"></span>
     <span class="sr-only">{{ t('common.loading') }}</span>
   </div>
-  <main v-else>
+  <main v-else-if="hasPage">
     <RouterView :key="viewKey" />
   </main>
 </template>

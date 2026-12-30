@@ -82,6 +82,7 @@ type Answer = 'ok' | 'offline' | 'rejected'
 /** Answers every Supabase request with invented data */
 export async function mockSupabase(page: Page, { token = 'ok', user: userAnswer = 'ok' }: { token?: Answer; user?: Answer } = {}) {
   const answers = { token, user: userAnswer }
+  const saved = { ...trip }
   await page.route(`${SUPABASE_URL}/**`, (route) => {
     const { pathname } = new URL(route.request().url())
     const isOne = route.request().headers().accept?.includes('pgrst.object')
@@ -94,10 +95,40 @@ export async function mockSupabase(page: Page, { token = 'ok', user: userAnswer 
     if (answer === 'rejected') return reply(401, { error_code: 'bad_jwt', msg: 'Rejected' })
     if (pathname.endsWith('/token')) return reply(200, session())
     if (pathname.endsWith('/user')) return reply(200, user)
-    if (pathname.endsWith('/trips')) return reply(200, isOne ? trip : [trip])
+    if (pathname.endsWith('/trips')) {
+      if (route.request().method() === 'PATCH') Object.assign(saved, route.request().postDataJSON())
+      return reply(200, isOne ? saved : [saved])
+    }
     return reply(200, [])
   })
-  return answers
+  return Object.assign(answers, { trip: saved })
+}
+
+/**
+ * Until `release` is called, a build file does not load, and everything that the app then downloads
+ * again gets no answer. `held` lists those downloads.
+ */
+export async function breakFile(page: Page, file: RegExp) {
+  let isReleased = false
+  const held: string[] = []
+  let release = () => {}
+  const released = new Promise<void>((resolve) => {
+    release = () => {
+      isReleased = true
+      resolve()
+    }
+  })
+  await page.route('**/assets/**', async (route) => {
+    const request = route.request()
+    if (request.resourceType() === 'fetch') {
+      held.push(request.url())
+      await released
+    } else if (!isReleased && file.test(request.url())) {
+      return route.abort()
+    }
+    await route.continue().catch(() => {}) // The page may have given up on it, or be gone
+  })
+  return { held, release }
 }
 
 /** Records every moment at which the page shows nothing at all */
@@ -107,12 +138,19 @@ async function watchForEmptyPage(page: Page) {
   await page.addInitScript(() => {
     const check = () => {
       const app = document.getElementById('app')
-      if (app && !app.querySelector('h1, .page, .spinner, [role=status], [role=alert]')) {
+      // In the page is not enough: without its styles, a spinner has no size
+      const isShown = (element: Element) => {
+        const { width, height } = element.getBoundingClientRect()
+        const { visibility, borderTopWidth } = getComputedStyle(element)
+        if (visibility !== 'visible' || width < 10 || height < 10) return false
+        return !element.matches('.spinner') || parseFloat(borderTopWidth) > 0
+      }
+      if (app && ![...app.querySelectorAll('h1, .page, .spinner, [role=alert]')].some(isShown)) {
         ;(window as any).reportEmpty(location.href)
       }
       requestAnimationFrame(check)
     }
-    document.addEventListener('DOMContentLoaded', check)
+    check() // Not on DOMContentLoaded, which waits for the main script
   })
   return empty
 }

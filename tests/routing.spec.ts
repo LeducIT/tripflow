@@ -1,4 +1,5 @@
-import { callbackHash, expect, mockSupabase, pages, signIn, test } from './app'
+import type { Page } from '@playwright/test'
+import { breakFile, callbackHash, expect, mockSupabase, pages, signIn, test } from './app'
 
 // Service workers have their own tests below. Playwright cannot intercept requests around them.
 test.use({ serviceWorkers: 'block' })
@@ -201,6 +202,198 @@ test.describe('missing build file', () => {
       await expect(pages(page).login).toBeVisible()
     })
   }
+})
+
+// The app stays in use while the files are downloaded again
+test.describe('recovery', () => {
+  const rename = async (page: Page, title: string) => {
+    await page.getByRole('button', { name: 'Rename trip' }).click()
+    await page.getByLabel('Trip title').fill(title)
+    await page.getByRole('button', { name: 'Save' }).click()
+  }
+  const openSettings = async (page: Page) => {
+    await pages(page).menu.click()
+    await page.getByRole('link', { name: 'Settings' }).click()
+  }
+
+  test('keeps a rename that is saved during the wait', async ({ page }) => {
+    const { trip } = await mockSupabase(page)
+    await signIn(page)
+    const files = await breakFile(page, /SettingsView.*\.js/)
+    await page.goto('/trip/trip-1')
+    await expect(pages(page).trip).toBeVisible()
+    await openSettings(page)
+    await expect.poll(() => files.held.length).toBeGreaterThan(0)
+
+    await rename(page, 'Renamed')
+    files.release()
+    await expect(pages(page).settings).toBeVisible()
+    expect(trip.title).toBe('Renamed')
+  })
+
+  test('keeps a rename that is saved while Try again waits', async ({ page }) => {
+    const { trip } = await mockSupabase(page)
+    await signIn(page)
+    const files = await breakFile(page, /SettingsView.*\.js/)
+    await page.goto('/trip/trip-1')
+    await expect(pages(page).trip).toBeVisible()
+    await page.evaluate(() => sessionStorage.setItem('tripflow-update-retry', '/settings'))
+    await openSettings(page)
+    await pages(page).retry.click()
+    await expect.poll(() => files.held.length).toBeGreaterThan(0)
+
+    await rename(page, 'Renamed')
+    files.release()
+    await expect(pages(page).settings).toBeVisible()
+    expect(trip.title).toBe('Renamed')
+  })
+
+  test('stays if a rename cannot be saved', async ({ page }) => {
+    await mockSupabase(page)
+    await signIn(page)
+    await page.route('**/rest/v1/trips*', (route) => (route.request().method() === 'PATCH' ? route.abort() : route.fallback()))
+    const files = await breakFile(page, /SettingsView.*\.js/)
+    await page.goto('/trip/trip-1')
+    await expect(pages(page).trip).toBeVisible()
+    await openSettings(page)
+    await expect.poll(() => files.held.length).toBeGreaterThan(0)
+
+    await rename(page, 'Renamed')
+    files.release()
+    await expect(pages(page).failed).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Renamed' })).toBeVisible()
+    expect(path(page.url())).toBe('/trip/trip-1')
+  })
+
+  test('stays if a form was opened during the wait', async ({ page }) => {
+    await mockSupabase(page)
+    await signIn(page)
+    const files = await breakFile(page, /SettingsView.*\.js/)
+    await page.goto('/trip/trip-1')
+    await expect(pages(page).trip).toBeVisible()
+    await openSettings(page)
+    await expect.poll(() => files.held.length).toBeGreaterThan(0)
+
+    await page.getByRole('button', { name: 'Rename trip' }).click()
+    await page.getByLabel('Trip title').fill('Not saved yet')
+    files.release()
+    await expect(page.getByText(/could not be loaded/)).toBeVisible()
+    await expect(page.getByLabel('Trip title')).toHaveValue('Not saved yet')
+    expect(path(page.url())).toBe('/trip/trip-1')
+  })
+
+  test('stops if another page was asked for during the wait', async ({ page }) => {
+    await mockSupabase(page)
+    await signIn(page)
+    const settings = await breakFile(page, /SettingsView.*\.js/)
+    await page.goto('/trips')
+    await expect(pages(page).trips).toBeVisible()
+    let openTrip = () => {}
+    const tripMayOpen = new Promise<void>((resolve) => (openTrip = resolve))
+    await page.route(/TripDetailView.*\.js/, (route) => tripMayOpen.then(() => route.continue()))
+    let loads = 0
+    page.on('request', (request) => void (request.isNavigationRequest() && loads++))
+
+    await openSettings(page)
+    await expect.poll(() => settings.held.length).toBeGreaterThan(0)
+    await page.getByRole('link', { name: /Lisbon/ }).click()
+    settings.release() // The trip is still loading
+    await page.waitForTimeout(500)
+    openTrip()
+    await expect(pages(page).trip).toBeVisible()
+    expect(path(page.url())).toBe('/trip/trip-1')
+    expect(loads).toBe(0)
+  })
+
+  test('takes no edits once it is leaving', async ({ page }) => {
+    await mockSupabase(page)
+    await signIn(page)
+    const files = await breakFile(page, /SettingsView.*\.js/)
+    await page.goto('/trip/trip-1')
+    await expect(pages(page).trip).toBeVisible()
+    await page.evaluate(() =>
+      window.addEventListener('pagehide', () =>
+        sessionStorage.setItem('took-edits', String(!document.getElementById('app')!.inert))
+      )
+    )
+
+    await openSettings(page)
+    await expect.poll(() => files.held.length).toBeGreaterThan(0)
+    files.release()
+    await expect(pages(page).settings).toBeVisible()
+    expect(await page.evaluate(() => sessionStorage.getItem('took-edits'))).toBe('false')
+    await pages(page).menu.click() // The new page does
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+  })
+
+  test('a late stylesheet does not interrupt an app that has started', async ({ page }) => {
+    const { trip } = await mockSupabase(page)
+    await signIn(page)
+    const files = await breakFile(page, /\/index-.*\.css/)
+    await page.goto('/trip/trip-1', { waitUntil: 'commit' })
+    await expect(pages(page).trip).toBeVisible()
+    await expect.poll(() => files.held.length).toBeGreaterThan(0)
+    let loads = 0
+    page.on('request', (request) => void (request.isNavigationRequest() && loads++))
+
+    await rename(page, 'Renamed')
+    files.release()
+    await expect.poll(() => trip.title).toBe('Renamed')
+    // The styles arrive in the open page
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).minWidth)).toBe('320px')
+    await expect(page.getByRole('heading', { name: 'Renamed' })).toBeVisible()
+    expect(loads).toBe(0)
+  })
+
+  test('a start without script, styles and answers shows a spinner, then a message', async ({ page }) => {
+    await mockSupabase(page)
+    await page.route(/\/index-.*\.(js|css)/, (route) => {
+      // Requests from the recovery itself never get an answer
+      if (route.request().resourceType() === 'fetch') return
+      return route.abort()
+    })
+    await page.goto('/', { waitUntil: 'commit' })
+    const spinner = page.locator('#boot .spinner')
+    await expect(spinner).toBeVisible()
+    expect((await spinner.boundingBox())!.width).toBeGreaterThan(20)
+    await expect(pages(page).failed).toBeVisible({ timeout: 15_000 })
+    await expect(pages(page).retry).toBeEnabled()
+  })
+
+  test('signing out hides the trips at once', async ({ page }) => {
+    await mockSupabase(page)
+    await signIn(page)
+    const files = await breakFile(page, /LoginView.*\.js/)
+    await page.goto('/trips')
+    const link = page.getByRole('link', { name: /Lisbon/ })
+    await expect(link).toBeVisible()
+    await pages(page).menu.click()
+    await page.getByRole('button', { name: 'Sign out' }).click()
+
+    await expect.poll(() => files.held.length).toBeGreaterThan(0)
+    await expect(link).toHaveCount(0)
+    await expect(page.getByRole('status')).toBeVisible()
+    files.release()
+    await expect(pages(page).login).toBeVisible()
+  })
+
+  test('signing out offers to try again if the login page cannot load', async ({ page }) => {
+    await mockSupabase(page)
+    await signIn(page)
+    let isMissing = true
+    await page.route(/LoginView.*\.js/, (route) => (isMissing ? route.abort() : route.continue()))
+    await page.goto('/trips')
+    await expect(page.getByRole('link', { name: /Lisbon/ })).toBeVisible()
+    await page.evaluate(() => sessionStorage.setItem('tripflow-update-retry', '/login'))
+    await pages(page).menu.click()
+    await page.getByRole('button', { name: 'Sign out' }).click()
+    await expect(pages(page).failed).toBeVisible()
+    await expect(page.getByRole('link', { name: /Lisbon/ })).toHaveCount(0)
+
+    isMissing = false
+    await pages(page).retry.click()
+    await expect(pages(page).login).toBeVisible()
+  })
 })
 
 test.describe('installed app', () => {

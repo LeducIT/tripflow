@@ -19,10 +19,22 @@ export async function refreshFiles() {
   ])
 }
 
-/** Opens a path of this app as a new page, also if it is the current one */
-export function openAsNewPage(path: string) {
+/**
+ * Opens a path of this app as a new page, or loads the current one again. Save the edits first.
+ *
+ * This page stays on screen until the new one answers, and an edit made by then would be lost. So it
+ * takes no more input.
+ */
+export function openAsNewPage(path?: string) {
+  const app = document.getElementById('app')!
+  app.inert = true
+  // Back can bring this page back as it was left
+  window.addEventListener('pageshow', ({ persisted }) => {
+    if (persisted) app.inert = false
+  })
+
   const { pathname, search, hash } = window.location
   // Assigning the current URL only scrolls if it has a hash
-  if (path === pathname + search + hash) window.location.reload()
+  if (path === undefined || path === pathname + search + hash) window.location.reload()
   else window.location.assign(path)
 }
