@@ -2,23 +2,19 @@ import { ref, computed } from 'vue'
 import supabase from '../supabase'
 import type { Trip, TripUpdate } from '../types'
 import { useAuth } from './auth'
+import { dropEditsOf, queueEdit, trackWrite, withEdits } from './edits'
 import { useRouter } from 'vue-router'
 
 // State
 const trip = ref<Trip | null>(null)
 const loading = ref(false)
-const saving = ref(false)
 const error = ref<Error | null>(null)
-const saveStatus = ref<'saved' | 'saving' | 'error' | null>(null)
 const lastLoadedTripId = ref<string | null>(null)
 
 // Single trip store
 export function useTrip() {
   const { user } = useAuth()
   const router = useRouter()
-
-  // Auto-save debounce timer
-  let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Check if a trip is currently loaded with the specified ID
   const isTripLoaded = computed(() => {
@@ -34,7 +30,6 @@ export function useTrip() {
   function clearTrip() {
     trip.value = null;
     error.value = null;
-    saveStatus.value = null;
     lastLoadedTripId.value = null;
   }
 
@@ -64,9 +59,9 @@ export function useTrip() {
         throw new Error('Unauthorized access to trip');
       }
 
-      trip.value = data;
+      trip.value = withEdits(data);
       lastLoadedTripId.value = id;
-      return data;
+      return trip.value;
     } catch (err) {
       console.error('Error fetching trip:', err);
       error.value = err as Error;
@@ -92,45 +87,7 @@ export function useTrip() {
       ...updates
     };
 
-    // Clear previous timer if it exists
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-    }
-
-    // Show saving status
-    saveStatus.value = 'saving';
-
-    // Debounce save to avoid too many API calls
-    saveTimer = setTimeout(async () => {
-      saving.value = true;
-
-      try {
-        const { error: err } = await supabase
-          .from('trips')
-          .update(updates)
-          .eq('id', tripId);
-
-        if (err) throw err;
-
-        saveStatus.value = 'saved';
-
-        // Reset save status after a delay
-        setTimeout(() => {
-          if (saveStatus.value === 'saved') {
-            saveStatus.value = null;
-          }
-        }, 2000);
-
-        return true;
-      } catch (err) {
-        console.error('Error updating trip:', err);
-        error.value = err as Error;
-        saveStatus.value = 'error';
-        return false;
-      } finally {
-        saving.value = false;
-      }
-    }, 1000); // 1 second debounce
+    queueEdit({ table: 'trips', id: tripId, changes: updates });
 
     return true;
   }
@@ -145,6 +102,7 @@ export function useTrip() {
       return false;
     }
 
+    const { id } = trip.value;
     loading.value = true;
     error.value = null;
 
@@ -152,9 +110,11 @@ export function useTrip() {
       const { error: err } = await supabase
         .from('trips')
         .delete()
-        .eq('id', trip.value.id);
+        .eq('id', id);
 
       if (err) throw err;
+
+      dropEditsOf(id);
 
       // Navigate back to trips list
       router.push('/trips');
@@ -171,14 +131,12 @@ export function useTrip() {
   return {
     trip,
     loading,
-    saving,
     error,
-    saveStatus,
     isTripLoaded,
     lastLoadedTripId,
     fetchTrip,
     updateTrip,
-    deleteTrip,
+    deleteTrip: trackWrite(deleteTrip),
     clearTrip,
     shouldReloadTrip
   };

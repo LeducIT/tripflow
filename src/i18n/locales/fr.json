@@ -18,6 +18,7 @@
     "close": "Fermer",
     "optional": "Facultatif",
     "retry": "Réessayer",
+    "discard": "Abandonner",
     "menu": "Menu du compte"
   },
   "settings": {
@@ -38,6 +39,14 @@
     "headline": "Sachez à quelle heure mettre votre réveil",
     "intro": "Partez de votre heure de départ et ajoutez chaque étape qui la précède. TripFlow calcule les horaires.",
     "signInError": "La connexion n'a pas démarré. Veuillez réessayer."
+  },
+  "install": {
+    "title": "Installer TripFlow",
+    "description": "Ouvrez-le dans sa propre fenêtre, comme n'importe quelle application.",
+    "action": "Installer",
+    "iosSteps": "Touchez Partager, ou le menu de la page puis Partager, et choisissez « Sur l'écran d'accueil ».",
+    "iosSignIn": "Vous vous connecterez une nouvelle fois dans l'application installée.",
+    "dismiss": "Masquer cette suggestion"
   },
   "trips": {
     "myTrips": "Mes Trajets",
@@ -126,6 +135,7 @@
     "saved": "Enregistré",
     "saving": "Enregistrement...",
     "saveError": "Erreur lors de l'enregistrement",
+    "unsaved": "Des modifications n'ont pas pu être enregistrées.",
     "tripCreated": "Trajet créé avec succès",
     "tripUpdated": "Trajet mis à jour avec succès",
     "tripDeleted": "Trajet supprimé avec succès",

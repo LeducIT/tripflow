@@ -15,7 +15,6 @@ const {
   sortedDefaultEvents,
   totalDuration,
   error,
-  saveStatus,
   fetchDefaultEvents,
   createDefaultEvent,
   updateDefaultEvent,
@@ -117,7 +116,7 @@ const confirmDelete = async () => {
           <p class="text-[0.9375rem] text-muted">
             {{ state === 'ready' && !steps.length ? t('tripDetail.noEvents') : t('tripDetail.timelineHint') }}
           </p>
-          <SaveStatus :status="saveStatus" />
+          <SaveStatus />
         </div>
 
         <div v-if="state === 'loading'" class="h-[344px] skeleton !rounded-surface" role="status">

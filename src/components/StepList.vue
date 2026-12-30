@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import draggable from 'vuedraggable'
 import AppIcon from './AppIcon.vue'
 import { useFormat } from '../composables/useFormat'
-import { calculateEndTime } from '../utils/time'
 
 export interface Step {
   id: string
@@ -31,12 +30,11 @@ const { clock, shortDay, duration } = useFormat()
 // Local copy, so that rows can move before the store is updated
 const localSteps = ref<Step[]>([])
 const isDragging = ref(false)
-let keyboardTimer: ReturnType<typeof setTimeout> | null = null
 
 watch(
   () => props.steps,
   (steps) => {
-    if (!isDragging.value && !keyboardTimer) localSteps.value = [...steps]
+    if (!isDragging.value) localSteps.value = [...steps]
   },
   { immediate: true }
 )
@@ -48,25 +46,6 @@ const onDragEnd = (event: { oldIndex: number; newIndex: number }) => {
   if (event.oldIndex !== event.newIndex) emitOrder()
 }
 
-const flushKeyboardMove = () => {
-  if (!keyboardTimer) return
-  clearTimeout(keyboardTimer)
-  keyboardTimer = null
-  emitOrder()
-}
-onBeforeUnmount(flushKeyboardMove)
-
-// Moving a step changes neither the total nor the end, so the list still starts at the same time and
-// each step starts when the one before it ends
-const retime = (steps: Step[], firstStart?: string) => {
-  let next = firstStart
-  return steps.map((step) => {
-    const start_time = next
-    next = next && calculateEndTime(next, step.duration)
-    return { ...step, start_time }
-  })
-}
-
 const move = async (index: number, offset: number) => {
   const target = index + offset
   if (target < 0 || target >= localSteps.value.length) return
@@ -74,15 +53,12 @@ const move = async (index: number, offset: number) => {
   const reordered = [...localSteps.value]
   const [step] = reordered.splice(index, 1)
   reordered.splice(target, 0, step)
-  localSteps.value = retime(reordered, localSteps.value[0].start_time)
+  localSteps.value = reordered
+  emitOrder()
 
   // Moving the row in the page drops focus, so give it back to the same handle
   await nextTick()
   document.getElementById(`handle-${step.id}`)?.focus()
-
-  // Save once the row has settled, not on every key press
-  if (keyboardTimer) clearTimeout(keyboardTimer)
-  keyboardTimer = setTimeout(flushKeyboardMove, 500)
 }
 
 // Show the date only where the day changes

@@ -18,6 +18,7 @@
     "close": "Close",
     "optional": "Optional",
     "retry": "Try again",
+    "discard": "Discard",
     "menu": "Account menu"
   },
   "settings": {
@@ -38,6 +39,14 @@
     "headline": "Know when to set your alarm",
     "intro": "Start from your departure and add each step before it. TripFlow works out the times.",
     "signInError": "Sign-in did not start. Please try again."
+  },
+  "install": {
+    "title": "Install TripFlow",
+    "description": "Open it in its own window, like any other app.",
+    "action": "Install",
+    "iosSteps": "Tap Share, or the page menu then Share, and choose “Add to Home Screen”.",
+    "iosSignIn": "You will sign in once more in the installed app.",
+    "dismiss": "Hide this suggestion"
   },
   "trips": {
     "myTrips": "My Trips",
@@ -125,6 +134,7 @@
     "saved": "Saved",
     "saving": "Saving...",
     "saveError": "Error saving changes",
+    "unsaved": "Some changes could not be saved.",
     "tripCreated": "Trip created successfully",
     "tripUpdated": "Trip updated successfully",
     "tripDeleted": "Trip deleted successfully",

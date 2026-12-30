@@ -2,6 +2,7 @@ import { ref, computed } from 'vue'
 import supabase from '../supabase'
 import type { Trip } from '../types'
 import { useAuth } from './auth'
+import { dropEditsOf, trackWrite, withEdits } from './edits'
 import { addDays } from 'date-fns'
 import { useDefaultEvents } from './defaultEvents'
 import { useRouter } from 'vue-router'
@@ -51,7 +52,7 @@ export function useTrips() {
 
       if (err) throw err
 
-      trips.value = data || []
+      trips.value = (data || []).map(withEdits)
     } catch (err) {
       console.error('Error fetching trips:', err)
       error.value = err as Error
@@ -126,6 +127,7 @@ export function useTrips() {
       if (err) throw err
 
       // Remove from local trips array
+      dropEditsOf(id)
       trips.value = trips.value.filter(trip => trip.id !== id)
       return true
     } catch (err) {
@@ -144,7 +146,7 @@ export function useTrips() {
     pastTrips,
     upcomingTrips,
     fetchTrips,
-    createTrip,
-    deleteTrip
+    createTrip: trackWrite(createTrip),
+    deleteTrip: trackWrite(deleteTrip)
   }
 } 

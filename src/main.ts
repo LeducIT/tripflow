@@ -3,6 +3,7 @@ import './style.css'
 import App from './App.vue'
 import router from './router'
 import i18n from './i18n'
+import './stores/install'
 
 // Initialize language from localStorage
 const savedLanguage = localStorage.getItem('language')

@@ -13,6 +13,7 @@ TripFlow is a lightweight web application for planning a trip backwards from a t
 - **Google sign-in:** Authenticate with Google via Supabase Auth, with per-user data isolation enforced by Row Level Security (RLS).
 - **Bilingual UI:** Switch between English and French (`en` / `fr`).
 - **Light & dark themes:** Toggle between light and dark themes, persisted locally.
+- **Installable:** Add TripFlow to an iPhone, iPad, Android or desktop home screen, where it opens in its own window.
 
 ## Tech Stack
 
@@ -65,6 +66,17 @@ pnpm build
 pnpm preview
 ```
 
+## Installable app
+
+`vite-plugin-pwa` adds the web app manifest and the service worker (`src/sw.ts`) to production builds. The development server has neither, so test this part with `pnpm build && pnpm preview`.
+
+- **Page loads** always go to the network. The stored `index.html` is used only when the network fails.
+- **Hashed files** in `/assets` are cached. Nothing else is, and requests to other origins, such as Supabase and Google, never go through the service worker.
+- **Updates** are checked when the app starts and when it returns to the foreground. An open page reloads into the new version when nobody is typing or using a dialog (`src/composables/useAppUpdate.ts`). It saves every edit first (`src/stores/edits.ts`), and does not reload while one cannot be saved.
+- **Icons** are generated from `public/favicon.svg`. After changing the logo, run `scripts/generate-icons.sh`.
+
+An installed iOS app does not share storage with Safari, so people sign in once more after adding it to the Home Screen.
+
 ## Database Migrations
 
 SQL migrations live under [`supabase/migrations/`](supabase/migrations/) and should be applied in numerical order:
@@ -105,7 +117,7 @@ TripFlow deploys cleanly as a static Single Page Application on [Cloudflare Page
    - `VITE_SUPABASE_ANON_KEY`
 4. Add your deployed callback URL (for example `https://<your-domain>/trips`) to Supabase under **Authentication → URL Configuration → Redirect URLs**.
 
-SPA fallback routing on Cloudflare Pages is already configured via `public/_redirects` and `public/_routes.json`.
+SPA fallback routing on Cloudflare Pages is already configured via `public/_redirects` and `public/_routes.json`. `public/_headers` makes browsers revalidate every file, so that a new deploy and a new service worker are picked up at once.
 
 ## License
 
