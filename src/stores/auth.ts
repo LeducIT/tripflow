@@ -3,6 +3,7 @@ import supabase from '../supabase'
 import type { User } from '@supabase/supabase-js'
 import { useRouter } from 'vue-router'
 import router from '../router'
+import { dropAllEdits, saveEdits } from './edits'
 
 // User state
 const user = ref<User | null>(null)
@@ -58,6 +59,9 @@ export function useAuth() {
 
   // Sign out
   async function signOut() {
+    // Edits cannot be saved once signed out. If one fails, stay, so that it can be retried or discarded.
+    if (!(await saveEdits())) return
+
     loading.value = true
     error.value = null
     try {
@@ -98,6 +102,7 @@ supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_IN' && window.location.pathname === '/login') {
     router.push('/trips')
   } else if (event === 'SIGNED_OUT') {
+    dropAllEdits()
     router.push('/login')
   }
 }) 

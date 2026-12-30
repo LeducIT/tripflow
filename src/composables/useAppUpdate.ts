@@ -1,7 +1,5 @@
 import { useRouter } from 'vue-router'
-import { useDefaultEvents } from '../stores/defaultEvents'
-import { useEvents } from '../stores/events'
-import { useTrip } from '../stores/trip'
+import { saveEdits } from '../stores/edits'
 
 const RETRIED_KEY = 'tripflow-update-retry'
 const QUIET_MS = 10_000
@@ -16,7 +14,6 @@ export function useAppUpdate() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
 
   const router = useRouter()
-  const stores = [useTrip(), useEvents(), useDefaultEvents()]
 
   let isOutdated = false
   let lastInput = -Infinity
@@ -24,11 +21,13 @@ export function useAppUpdate() {
     window.addEventListener(type, () => (lastInput = Date.now()), { capture: true, passive: true })
   }
 
-  // Reloading is safe when it cannot lose a form or a save, or happen under someone's finger
-  const reloadIfIdle = () => {
-    const isSaving = stores.some(({ saving, saveStatus }) => saving.value || saveStatus.value === 'saving')
-    const isBusy = isSaving || !!document.querySelector('dialog[open]') || Date.now() - lastInput < QUIET_MS
-    if (isOutdated && !isBusy) window.location.reload()
+  // Leaving the page loses an open form, a drag, and any edit that is not saved. Both ways to a new
+  // version below first save the edits, and stay on the page if that fails.
+  const isEditing = () => !!document.querySelector('dialog[open], .is-dragging')
+
+  const reloadIfIdle = async () => {
+    const canReload = () => isOutdated && !isEditing() && Date.now() - lastInput >= QUIET_MS
+    if (canReload() && (await saveEdits()) && canReload()) window.location.reload()
   }
 
   // A new worker drops the files of older versions. If this page's own script is gone from the
@@ -61,12 +60,22 @@ export function useAppUpdate() {
   // Load that view as a new page instead, once per view so that this can never loop.
   let chunkError: unknown
   window.addEventListener('vite:preloadError', (event) => (chunkError = event.payload))
-  router.onError((err, to) => {
+  let waitingFor: string | null = null
+  router.onError(async (err, to) => {
     if (err !== chunkError || sessionStorage.getItem(RETRIED_KEY) === to.fullPath) return
+
+    waitingFor = to.fullPath
+    const isSaved = await saveEdits()
+    if (waitingFor !== to.fullPath) return // Another view was opened meanwhile
+    waitingFor = null
+    if (!isSaved || isEditing()) return
+
     sessionStorage.setItem(RETRIED_KEY, to.fullPath)
     window.location.assign(to.fullPath)
   })
   router.afterEach((_to, _from, failure) => {
-    if (!failure) sessionStorage.removeItem(RETRIED_KEY)
+    if (failure) return
+    waitingFor = null
+    sessionStorage.removeItem(RETRIED_KEY)
   })
 }

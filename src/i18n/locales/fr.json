@@ -18,6 +18,7 @@
     "close": "Fermer",
     "optional": "Facultatif",
     "retry": "Réessayer",
+    "discard": "Abandonner",
     "menu": "Menu du compte"
   },
   "settings": {
@@ -134,6 +135,7 @@
     "saved": "Enregistré",
     "saving": "Enregistrement...",
     "saveError": "Erreur lors de l'enregistrement",
+    "unsaved": "Des modifications n'ont pas pu être enregistrées.",
     "tripCreated": "Trajet créé avec succès",
     "tripUpdated": "Trajet mis à jour avec succès",
     "tripDeleted": "Trajet supprimé avec succès",

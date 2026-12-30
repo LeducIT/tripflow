@@ -15,20 +15,14 @@ const { t } = useI18n()
 const { clock, day, duration, eventCount } = useFormat()
 const route = useRoute()
 const tripId = computed(() => route.params.id as string)
-const { trip, saveStatus: tripSaveStatus, fetchTrip, updateTrip, deleteTrip, clearTrip, shouldReloadTrip } = useTrip()
+const { trip, fetchTrip, updateTrip, deleteTrip, clearTrip, shouldReloadTrip } = useTrip()
 const {
   regularEvents,
   totalDuration,
   error: eventsError,
-  saveStatus: eventsSaveStatus,
   fetchEvents,
   clearEvents
 } = useEvents()
-
-const saveStatus = computed(() => {
-  const statuses = [tripSaveStatus.value, eventsSaveStatus.value]
-  return (['error', 'saving', 'saved'] as const).find((status) => statuses.includes(status)) ?? null
-})
 
 // Loading
 const state = ref<'loading' | 'ready' | 'failed'>('loading')
@@ -167,7 +161,7 @@ const timeline = ref<InstanceType<typeof EventTimeline> | null>(null)
 
         <EventTimeline ref="timeline" :key="tripId" :trip-id="tripId" :state="eventsState" @retry="loadEvents(tripId)">
           <template #status>
-            <SaveStatus :status="saveStatus" />
+            <SaveStatus />
           </template>
         </EventTimeline>
       </div>

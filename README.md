@@ -72,7 +72,7 @@ pnpm preview
 
 - **Page loads** always go to the network. The stored `index.html` is used only when the network fails.
 - **Hashed files** in `/assets` are cached. Nothing else is, and requests to other origins, such as Supabase and Google, never go through the service worker.
-- **Updates** are checked when the app starts and when it returns to the foreground. An open page reloads into the new version when nobody is typing, saving or using a dialog (`src/composables/useAppUpdate.ts`).
+- **Updates** are checked when the app starts and when it returns to the foreground. An open page reloads into the new version when nobody is typing or using a dialog (`src/composables/useAppUpdate.ts`). It saves every edit first (`src/stores/edits.ts`), and does not reload while one cannot be saved.
 - **Icons** are generated from `public/favicon.svg`. After changing the logo, run `scripts/generate-icons.sh`.
 
 An installed iOS app does not share storage with Safari, so people sign in once more after adding it to the Home Screen.

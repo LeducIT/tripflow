@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import AppIcon from './AppIcon.vue'
-
-defineProps<{ status: 'saving' | 'saved' | 'error' | null }>()
+import { saveStatus as status } from '../stores/edits'
 
 const { t } = useI18n()
 </script>
