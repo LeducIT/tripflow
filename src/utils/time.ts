@@ -83,9 +83,9 @@ export function calculateEventTimes(events: TripEvent[], tripEndDate?: string): 
   // Make a copy so we don't modify the original
   const updatedEvents: TripEvent[] = JSON.parse(JSON.stringify(events))
 
-  // Sort events by position
+  // Sort events by order_index
   const sortedEvents = updatedEvents
-    .sort((a, b) => a.position - b.position)
+    .sort((a, b) => a.order_index - b.order_index)
 
   if (sortedEvents.length === 0) {
     return updatedEvents
@@ -145,3 +145,10 @@ export function parseTimeInput(timeStr: string, dateStr: string): string {
     return new Date().toISOString()
   }
 } 
+
+/**
+ * Format only the time of day, e.g. "6:40 AM" or "06:40"
+ */
+export function formatClock(timeString: string, locale: string = 'en'): string {
+  return format(parseISO(timeString), locale === 'fr' ? 'HH:mm' : 'h:mm a')
+}

@@ -16,7 +16,10 @@
     "error": "Error",
     "success": "Success",
     "close": "Close",
-    "optional": "Optional"
+    "optional": "Optional",
+    "retry": "Try again",
+    "discard": "Discard",
+    "menu": "Account menu"
   },
   "settings": {
     "title": "Settings",
@@ -32,7 +35,18 @@
     "signIn": "Sign in",
     "signInWithGoogle": "Sign in with Google",
     "signOut": "Sign out",
-    "pleaseSignIn": "Please sign in to continue"
+    "pleaseSignIn": "Please sign in to continue",
+    "headline": "Know when to set your alarm",
+    "intro": "Start from your departure and add each step before it. TripFlow works out the times.",
+    "signInError": "Sign-in failed. Please try again."
+  },
+  "install": {
+    "title": "Install TripFlow",
+    "description": "Open it in its own window, like any other app.",
+    "action": "Install",
+    "iosSteps": "Tap Share, or the page menu then Share, and choose “Add to Home Screen”.",
+    "iosSignIn": "You will sign in once more in the installed app.",
+    "dismiss": "Hide this suggestion"
   },
   "trips": {
     "myTrips": "My Trips",
@@ -47,7 +61,8 @@
     "pastTrips": "Past Trips",
     "showPastTrips": "Show Past Trips",
     "hidePastTrips": "Hide Past Trips",
-    "tripNotFound": "Trip not found or you do not have permission to view it."
+    "tripNotFound": "Trip not found or you do not have permission to view it.",
+    "renameTrip": "Rename trip"
   },
   "tripDetail": {
     "tripDetails": "Trip Details",
@@ -88,7 +103,11 @@
     "endTime": "End Time",
     "leaveEmptyForDefault": "Leave empty to use default name",
     "mobileDragInstructions": "Hold and drag the ☰ icon to reorder events",
-    "defaultEndEvent": "Flight departure"
+    "defaultEndEvent": "Flight departure",
+    "timelineHint": "Select an event to edit it. Drag the handle to reorder.",
+    "moveEvent": "Reorder {name}. Press the up or down arrow key to move it.",
+    "hours": "Hours",
+    "minutes": "Minutes"
   },
   "validation": {
     "titleRequired": "Trip title is required",
@@ -99,6 +118,7 @@
   },
   "errors": {
     "title": "Error",
+    "loadPage": "This page could not be loaded. Check your connection and try again.",
     "fetchTrips": "Failed to load trips. Please try again.",
     "fetchTrip": "Failed to load trip details. Please try again.",
     "createTrip": "Failed to create trip. Please try again.",
@@ -115,11 +135,18 @@
     "saved": "Saved",
     "saving": "Saving...",
     "saveError": "Error saving changes",
+    "unsaved": "Some changes could not be saved.",
     "tripCreated": "Trip created successfully",
     "tripUpdated": "Trip updated successfully",
     "tripDeleted": "Trip deleted successfully",
     "eventAdded": "Event added successfully",
     "eventUpdated": "Event updated successfully",
     "eventDeleted": "Event deleted successfully"
+  },
+  "example": {
+    "label": "Example",
+    "getReady": "Get ready",
+    "travel": "Drive to the airport",
+    "security": "Bag drop and security"
   }
 }

@@ -1,37 +1,38 @@
 import { ref, computed } from 'vue'
+import { isAuthRetryableFetchError, type User } from '@supabase/supabase-js'
 import supabase from '../supabase'
-import type { User } from '@supabase/supabase-js'
-import { useRouter } from 'vue-router'
-import router from '../router'
+import { dropAllEdits, saveEdits } from './edits'
+
+const SESSION_TIMEOUT_MS = 15_000
 
 // User state
 const user = ref<User | null>(null)
 const loading = ref(false)
 const error = ref<Error | null>(null)
 
+/**
+ * Resolves to the signed-in user, or null. An expired session is refreshed first. Throws if that
+ * gets no answer, because the user may well still be signed in.
+ */
+export async function loadUser() {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('No answer about the session')), SESSION_TIMEOUT_MS)
+  })
+  try {
+    const { data, error: sessionError } = await Promise.race([supabase.auth.getSession(), timeout])
+    if (isAuthRetryableFetchError(sessionError)) throw sessionError
+
+    user.value = data.session?.user ?? null
+    return user.value
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 // Auth state functions
 export function useAuth() {
-  const router = useRouter()
   const isAuthenticated = computed(() => !!user.value)
-
-  // Set initial user from session
-  async function initializeAuth() {
-    loading.value = true
-    try {
-      const { data: { session } } = await supabase.auth.getSession()
-      user.value = session?.user || null
-
-      // If user is authenticated and on login page, redirect to trips
-      if (user.value && window.location.pathname === '/login') {
-        router.push('/trips')
-      }
-    } catch (err) {
-      error.value = err as Error
-      console.error('Error initializing auth:', err)
-    } finally {
-      loading.value = false
-    }
-  }
 
   // Google sign in
   async function signInWithGoogle() {
@@ -56,8 +57,11 @@ export function useAuth() {
     }
   }
 
-  // Sign out
+  // Sign out. The router opens the login page once Supabase reports it.
   async function signOut() {
+    // Edits cannot be saved once signed out. If one fails, stay, so that it can be retried or discarded.
+    if (!(await saveEdits())) return
+
     loading.value = true
     error.value = null
     try {
@@ -68,9 +72,6 @@ export function useAuth() {
       }
 
       user.value = null
-
-      // Navigate to login page after sign out
-      router.push('/login')
     } catch (err) {
       error.value = err as Error
       console.error('Error signing out:', err)
@@ -84,20 +85,18 @@ export function useAuth() {
     loading,
     error,
     isAuthenticated,
-    initializeAuth,
     signInWithGoogle,
     signOut
   }
 }
 
+// Supabase reads the sign-in callback URL when it starts. If that failed, the login page says so.
+supabase.auth.initialize().then(({ error: callbackError }) => {
+  if (callbackError) error.value = callbackError
+})
+
 // Listen for auth changes
 supabase.auth.onAuthStateChange((event, session) => {
   user.value = session?.user || null
-
-  // Handle auth events for redirecting
-  if (event === 'SIGNED_IN' && window.location.pathname === '/login') {
-    router.push('/trips')
-  } else if (event === 'SIGNED_OUT') {
-    router.push('/login')
-  }
-}) 
+  if (event === 'SIGNED_OUT') dropAllEdits()
+})

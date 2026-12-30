@@ -3,6 +3,7 @@ import supabase from '../supabase'
 import { EventType } from '../types'
 import type { TripEvent, TripEventCreate, TripEventUpdate } from '../types'
 import { useAuth } from './auth'
+import { dropEditsOf, queueEdit, saveQueued, trackWrite, withEdits } from './edits'
 import { calculateEventTimes } from '../utils/time'
 import { useTrip } from './trip'
 import { v4 as uuidv4 } from 'uuid'
@@ -10,24 +11,17 @@ import { v4 as uuidv4 } from 'uuid'
 // State
 const events = ref<TripEvent[]>([])
 const loading = ref(false)
-const saving = ref(false)
 const error = ref<Error | null>(null)
-const saveStatus = ref<'saved' | 'saving' | 'error' | null>(null)
 
 // Events store
 export function useEvents() {
   const { user } = useAuth()
   const { trip } = useTrip()
 
-  // Auto-save debounce timer
-  let saveTimer: ReturnType<typeof setTimeout> | null = null
-  let recalcTimer: ReturnType<typeof setTimeout> | null = null
-
   // Clear events state
   function clearEvents() {
     events.value = []
     error.value = null
-    saveStatus.value = null
   }
 
   // Only regular events are kept now
@@ -88,7 +82,7 @@ export function useEvents() {
       console.log(`${logPrefix} Events data received:`, data)
 
       // Transform data to match our TripEvent type
-      const transformedData: TripEvent[] = data.map(item => {
+      const transformedData: TripEvent[] = data.map(withEdits).map(item => {
         return {
           id: item.id,
           trip_id: item.trip_id,
@@ -184,33 +178,11 @@ export function useEvents() {
       // Add to local state
       events.value.push(newEvent)
 
-      // If inserting at the top, we need to shift all other events down
+      // If inserting at the top, shift all other events down
       if (isInsertingAtTop) {
-        // Get all other events that need to be shifted
-        const eventsToShift = events.value
-          .filter(e => e.id !== newEvent.id) // exclude the new event
-          .map(e => ({
-            id: e.id,
-            order_index: e.order_index + 1 // increment order_index
-          }))
-
-        // Update local state first
-        events.value = events.value.map(event => {
-          if (event.id === newEvent.id) return event;
-
-          return {
-            ...event,
-            order_index: event.order_index + 1
-          }
-        })
-
-        // Update each event's order_index in the database
-        for (const event of eventsToShift) {
-          await supabase
-            .from('events')
-            .update({ order_index: event.order_index })
-            .eq('id', event.id)
-        }
+        saveOrder(new Map(
+          events.value.filter(e => e.id !== newEvent.id).map(e => [e.id, e.order_index + 1])
+        ))
       }
 
       // Recalculate event times
@@ -237,76 +209,13 @@ export function useEvents() {
       ...updates
     }
 
-    // Clear previous timer if it exists
-    if (saveTimer) {
-      clearTimeout(saveTimer)
-    }
+    // Convert our app model updates to database schema
+    const changes: Record<string, unknown> = {}
+    if (updates.title !== undefined) changes.name = updates.title
+    if (updates.duration_minutes !== undefined) changes.duration = updates.duration_minutes
+    if (updates.order_index !== undefined) changes.order_index = updates.order_index
 
-    // Show saving status
-    saveStatus.value = 'saving'
-
-    // Debounce save to avoid too many API calls
-    saveTimer = setTimeout(async () => {
-      saving.value = true
-
-      try {
-        // Convert our app model updates to database schema
-        const dbUpdates: any = {}
-
-        if (updates.title !== undefined) dbUpdates.name = updates.title
-        if (updates.duration_minutes !== undefined) dbUpdates.duration = updates.duration_minutes
-        if (updates.order_index !== undefined) dbUpdates.order_index = updates.order_index
-
-        const { data, error: err } = await supabase
-          .from('events')
-          .update(dbUpdates)
-          .eq('id', eventId)
-          .select()
-          .single()
-
-        if (err) throw err
-
-        // Transform response to our app's model
-        const updatedEvent: TripEvent = {
-          id: data.id,
-          trip_id: data.trip_id,
-          title: data.name,
-          type: EventType.REGULAR,
-          duration_minutes: data.duration,
-          order_index: data.order_index,
-          created_at: data.created_at
-        }
-
-        // Update local state with server response
-        const index = events.value.findIndex(e => e.id === eventId)
-        if (index !== -1) {
-          events.value[index] = updatedEvent
-        }
-
-        // If we updated the duration, recalculate event times
-        if (updates.duration_minutes !== undefined) {
-          await recalculateEventTimes()
-        }
-
-        saveStatus.value = 'saved'
-
-        // Reset save status after a delay
-        setTimeout(() => {
-          if (saveStatus.value === 'saved') {
-            saveStatus.value = null
-          }
-        }, 2000)
-
-        return true
-      } catch (err) {
-        console.error('Error updating event:', err)
-        error.value = err as Error
-        saveStatus.value = 'error'
-        return false
-      } finally {
-        saving.value = false
-      }
-    }, 1000) // 1 second debounce
+    queueEdit({ table: 'events', id: eventId, tripId: events.value[eventIndex].trip_id, changes })
 
     return true
   }
@@ -327,23 +236,11 @@ export function useEvents() {
       if (err) throw err
 
       // Remove from local state
+      dropEditsOf(eventId)
       events.value = events.value.filter(e => e.id !== eventId)
 
       // Update order_index of remaining events
-      const updated = regularEvents.value.map((event, index) => ({
-        id: event.id,
-        order_index: index + 1
-      }))
-
-      // Batch update order_index
-      if (updated.length > 0) {
-        for (const update of updated) {
-          await supabase
-            .from('events')
-            .update({ order_index: update.order_index })
-            .eq('id', update.id)
-        }
-      }
+      saveOrder(new Map(sortedEvents.value.map((e, index) => [e.id, index + 1])))
 
       // Recalculate event times
       await recalculateEventTimes()
@@ -356,81 +253,41 @@ export function useEvents() {
     }
   }
 
+  // Apply a new order_index to each of these events, here and in the database
+  function saveOrder(order: Map<string, number>) {
+    events.value = events.value.map(event => {
+      const order_index = order.get(event.id) ?? event.order_index
+      if (order_index === event.order_index) return event
+
+      queueEdit({ table: 'events', id: event.id, tripId: event.trip_id, changes: { order_index } })
+      return { ...event, order_index }
+    })
+    saveQueued()
+  }
+
   // Reorder events by updating order_index
-  async function reorderEvents(orderedIds: string[]) {
-    if (!user.value) return false
+  function reorderEvents(orderedIds: string[]) {
+    if (!user.value) return
 
-    try {
-      // Show saving status
-      saveStatus.value = 'saving'
-      saving.value = true
+    saveOrder(new Map(orderedIds.map((id, index) => [id, index + 1])))
 
-      // Create a map of event ID to new order_index
-      const orderIndices = orderedIds.reduce((acc, id, index) => {
-        acc[id] = index + 1
-        return acc
-      }, {} as Record<string, number>)
-
-      // Update local state first
-      events.value = events.value.map(event => {
-        if (orderIndices[event.id] !== undefined) {
-          return {
-            ...event,
-            order_index: orderIndices[event.id]
-          }
-        }
-        return event
-      })
-
-      // Update each event's order_index in the database
-      for (const id of orderedIds) {
-        const orderIndex = orderIndices[id]
-        if (orderIndex !== undefined) {
-          await supabase
-            .from('events')
-            .update({ order_index: orderIndex })
-            .eq('id', id)
-        }
-      }
-
-      // Recalculate event times after reordering
-      await recalculateEventTimes()
-
-      // Set save status to saved
-      saveStatus.value = 'saved'
-
-      // Reset save status after a delay
-      setTimeout(() => {
-        if (saveStatus.value === 'saved') {
-          saveStatus.value = null
-        }
-      }, 2000)
-
-      return true
-    } catch (err) {
-      console.error('Error reordering events:', err)
-      error.value = err as Error
-      saveStatus.value = 'error'
-      return false
-    } finally {
-      saving.value = false
-    }
+    // Times follow from the order. Without this, the new first event would keep its old time, which
+    // is the wrong alarm.
+    recalculateEventTimes()
   }
 
   return {
     events,
     loading,
-    saving,
     error,
-    saveStatus,
     regularEvents,
     sortedEvents,
     totalDuration,
     tripStartTime,
     fetchEvents,
-    createEvent,
+    createEvent: trackWrite(createEvent),
     updateEvent,
-    deleteEvent,
+    deleteEvent: trackWrite(deleteEvent),
     reorderEvents,
     clearEvents,
     recalculateEventTimes

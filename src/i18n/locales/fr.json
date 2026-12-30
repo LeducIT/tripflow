@@ -16,7 +16,10 @@
     "error": "Erreur",
     "success": "Succès",
     "close": "Fermer",
-    "optional": "Facultatif"
+    "optional": "Facultatif",
+    "retry": "Réessayer",
+    "discard": "Abandonner",
+    "menu": "Menu du compte"
   },
   "settings": {
     "title": "Paramètres",
@@ -32,7 +35,18 @@
     "signIn": "Se connecter",
     "signInWithGoogle": "Se connecter avec Google",
     "signOut": "Se déconnecter",
-    "pleaseSignIn": "Veuillez vous connecter pour continuer"
+    "pleaseSignIn": "Veuillez vous connecter pour continuer",
+    "headline": "Sachez à quelle heure mettre votre réveil",
+    "intro": "Partez de votre heure de départ et ajoutez chaque étape qui la précède. TripFlow calcule les horaires.",
+    "signInError": "La connexion a échoué. Veuillez réessayer."
+  },
+  "install": {
+    "title": "Installer TripFlow",
+    "description": "Ouvrez-le dans sa propre fenêtre, comme n'importe quelle application.",
+    "action": "Installer",
+    "iosSteps": "Touchez Partager, ou le menu de la page puis Partager, et choisissez « Sur l'écran d'accueil ».",
+    "iosSignIn": "Vous vous connecterez une nouvelle fois dans l'application installée.",
+    "dismiss": "Masquer cette suggestion"
   },
   "trips": {
     "myTrips": "Mes Trajets",
@@ -47,7 +61,8 @@
     "pastTrips": "Trajets passés",
     "showPastTrips": "Afficher les trajets passés",
     "hidePastTrips": "Masquer les trajets passés",
-    "tripNotFound": "Trajet introuvable ou vous n'avez pas la permission de le voir."
+    "tripNotFound": "Trajet introuvable ou vous n'avez pas la permission de le voir.",
+    "renameTrip": "Renommer le trajet"
   },
   "tripDetail": {
     "tripDetails": "Détails du trajet",
@@ -89,7 +104,11 @@
     "endTime": "Heure de fin",
     "leaveEmptyForDefault": "Laissez vide pour utiliser le nom par défaut",
     "mobileDragInstructions": "Maintenez et faites glisser l'icône ☰ pour réorganiser les événements",
-    "defaultEndEvent": "Décollage"
+    "defaultEndEvent": "Décollage",
+    "timelineHint": "Sélectionnez un événement pour le modifier. Glissez la poignée pour réorganiser.",
+    "moveEvent": "Réorganiser {name}. Appuyez sur la flèche haut ou bas pour le déplacer.",
+    "hours": "Heures",
+    "minutes": "Minutes"
   },
   "validation": {
     "titleRequired": "Le titre du trajet est requis",
@@ -100,6 +119,7 @@
   },
   "errors": {
     "title": "Erreur",
+    "loadPage": "Impossible de charger cette page. Vérifiez votre connexion et réessayez.",
     "fetchTrips": "Échec du chargement des trajets. Veuillez réessayer.",
     "fetchTrip": "Échec du chargement des détails du trajet. Veuillez réessayer.",
     "createTrip": "Échec de la création du trajet. Veuillez réessayer.",
@@ -116,11 +136,18 @@
     "saved": "Enregistré",
     "saving": "Enregistrement...",
     "saveError": "Erreur lors de l'enregistrement",
+    "unsaved": "Des modifications n'ont pas pu être enregistrées.",
     "tripCreated": "Trajet créé avec succès",
     "tripUpdated": "Trajet mis à jour avec succès",
     "tripDeleted": "Trajet supprimé avec succès",
     "eventAdded": "Événement ajouté avec succès",
     "eventUpdated": "Événement mis à jour avec succès",
     "eventDeleted": "Événement supprimé avec succès"
+  },
+  "example": {
+    "label": "Exemple",
+    "getReady": "Se préparer",
+    "travel": "Route vers l'aéroport",
+    "security": "Bagages et sécurité"
   }
 }

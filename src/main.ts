@@ -3,10 +3,7 @@ import './style.css'
 import App from './App.vue'
 import router from './router'
 import i18n from './i18n'
-
-// Initialize theme from localStorage
-const theme = localStorage.getItem('theme') || 'light'
-document.documentElement.setAttribute('data-theme', theme)
+import './stores/install'
 
 // Initialize language from localStorage
 const savedLanguage = localStorage.getItem('language')
@@ -18,3 +15,6 @@ createApp(App)
   .use(router)
   .use(i18n)
   .mount('#app')
+
+// It started, so index.html may retry again next time
+sessionStorage.removeItem('tripflow-start-retry')

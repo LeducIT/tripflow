@@ -3,16 +3,140 @@
 
 <head>
   <meta charset="UTF-8" />
-  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="TripFlow" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="format-detection" content="telephone=no" />
+  <meta name="theme-color" content="#f4f5f3" />
+  <meta name="description" content="Plan a trip backwards from its departure time and know exactly when to set your alarm." />
   <title>TripFlow</title>
+  <script>
+    // Until the app has started, nothing else can report a failure. The usual cause is a build file
+    // that is missing, or that the browser stored wrongly (see src/utils/reload.ts). Download it again
+    // and reload once. If that does not help, say so instead of leaving the page empty.
+    const hasStarted = () => document.getElementById('app') && !document.getElementById('boot')
+
+    // Gives up after 5 seconds, so that a stalled connection does not hold up what comes next
+    const download = (url) => {
+      const controller = new AbortController()
+      setTimeout(() => controller.abort(), 5000)
+      return fetch(url, { cache: 'reload', signal: controller.signal }).then((file) => file.blob()).catch(() => {})
+    }
+
+    window.addEventListener('error', async function onStartError({ target }) {
+      // The app starts without its stylesheet too, and a reload could then lose an edit. Attach the
+      // stylesheet again instead. It is the first one, because views add theirs after it.
+      if (target === document.querySelector('link[rel="stylesheet"]')) {
+        if (target.dataset.retried) return
+        await download(target.href)
+        const link = target.cloneNode()
+        link.dataset.retried = 'true'
+        target.replaceWith(link)
+        return
+      }
+
+      if (hasStarted()) return
+      window.removeEventListener('error', onStartError, true)
+
+      const refresh = () => target.src && download(target.src)
+      try {
+        if (!sessionStorage.getItem('tripflow-start-retry')) {
+          await refresh()
+          if (hasStarted()) return
+          sessionStorage.setItem('tripflow-start-retry', '1')
+          return window.location.reload()
+        }
+      } catch {} // Storage is blocked
+
+      const show = () => {
+        if (hasStarted()) return
+        let language = navigator.language
+        try { language = localStorage.getItem('language') || language } catch {}
+        const isFrench = language.startsWith('fr')
+        const app = document.getElementById('app')
+        app.innerHTML = '<div role="alert" style="padding:80px 20px;text-align:center;font-family:sans-serif"><p></p><button type="button" class="btn btn-secondary" style="margin-top:16px"></button></div>'
+        app.querySelector('p').textContent = isFrench
+          ? 'Impossible de charger TripFlow. Vérifiez votre connexion et réessayez.'
+          : 'TripFlow could not be loaded. Check your connection and try again.'
+        const button = app.querySelector('button')
+        button.textContent = isFrench ? 'Réessayer' : 'Try again'
+        button.onclick = async () => {
+          button.disabled = true
+          await refresh()
+          window.location.reload()
+        }
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show)
+      else show()
+    }, true)
+
+    // Runs before the stylesheet paints, so a saved dark theme never flashes white.
+    document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light'
+  </script>
+  <style>
+    /* The start indicator must show even if the stylesheet does not load. Keep .spinner the same as in
+       src/style.css, which comes later and wins. */
+    #boot {
+      display: grid;
+      place-items: center;
+      min-height: 80vh;
+      min-height: 80dvh;
+      font-size: 24px;
+    }
+
+    .spinner {
+      box-sizing: border-box;
+      display: inline-block;
+      width: 1.125em;
+      height: 1.125em;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* iOS 26 and later blur the top of an installed app, unless a fixed element at the top edge gives
+       WebKit a colour for the status bar. WebKit needs at least 90% of the width, more than 10px of
+       height and a background colour, which it reads from the style. This element therefore paints
+       nothing: its background is clipped to text that it does not have. It is here and not in a
+       component so that every screen has it, including the start indicator and the start error. */
+    .top-edge {
+      display: none;
+    }
+
+    @media (display-mode: standalone) {
+      .top-edge {
+        display: block;
+        position: fixed;
+        z-index: 40;
+        inset: 0 0 auto;
+        height: 12px;
+        background: var(--page, Canvas);
+        -webkit-background-clip: text;
+        background-clip: text;
+        pointer-events: none;
+      }
+    }
+  </style>
 </head>
 
 <body>
-  <div id="app"></div>
+  <div class="top-edge" aria-hidden="true"></div>
+  <div id="app">
+    <!-- Replaced when the app starts -->
+    <div id="boot">
+      <span class="spinner text-muted" aria-hidden="true"></span>
+    </div>
+  </div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 

@@ -1,72 +1,620 @@
+@import '@fontsource/barlow/400.css';
+@import '@fontsource/barlow/500.css';
+@import '@fontsource/barlow/600.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Base styles that will be overridden by theme variables */
+/* Arial resized to Barlow's metrics, so text does not move when Barlow arrives. */
+@font-face {
+  font-family: 'Barlow Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 96.9%;
+  ascent-override: 103.2%;
+  descent-override: 20.6%;
+  line-gap-override: 0%;
+}
+
+/*
+ * Tokens. The look borrows from station and airport signs: neutral surfaces, near-black text, and
+ * one signal yellow kept for what the traveller is looking for (the alarm time, the next trip).
+ */
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
+  color-scheme: light;
+
+  --page: #f4f5f3;
+  --surface: #ffffff;
+  --ink: #191c1e;
+  --muted: #596165;
+  --line: #e0e3df;
+  --field-line: #858d91;
+  --hover: rgb(25 28 30 / 0.05);
+  --press: rgb(25 28 30 / 0.1);
+
+  --primary: #191c1e;
+  --on-primary: #ffffff;
+  --signal: #ffd23f;
+  --on-signal: #191c1e;
+  --board: #ffd23f;
+  --board-text: #191c1e;
+  --board-time: #191c1e;
+  --board-value: #191c1e;
+  --board-line: rgb(25 28 30 / 0.18);
+
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+  --danger-tint: #fbeceb;
+  --success: #1c7443;
+
+  --radius-control: 10px;
+  --radius-surface: 16px;
+
+  --gutter: 20px;
+  --header-height: 60px;
+  --action-bar-height: 73px;
+  --scroll-clear-top: calc(var(--header-height) + env(safe-area-inset-top) + 12px);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --page: #111415;
+  --surface: #1b1f21;
+  --ink: #eceeec;
+  --muted: #a2aaad;
+  --line: #2d3336;
+  --field-line: #717b80;
+  --hover: rgb(255 255 255 / 0.06);
+  --press: rgb(255 255 255 / 0.12);
+
+  --primary: #ffd23f;
+  --on-primary: #191c1e;
+  /* A full yellow panel is harsh at night, so dark mode reads like a lit departure board. */
+  --board: #1b1f21;
+  --board-text: #a2aaad;
+  --board-time: #ffd23f;
+  --board-value: #eceeec;
+  --board-line: #2d3336;
+
+  --danger: #ff9b90;
+  --on-danger: #2a0b08;
+  --danger-tint: #38201e;
+  --success: #7fd3a1;
 }
 
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
-}
-
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
-}
-
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
-  cursor: pointer;
-  transition: border-color 0.25s;
-}
-button:hover {
-  border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
-}
-
-.card {
-  padding: 2em;
-}
-
-#app {
-  max-width: 1280px;
-  margin: 0 auto;
-  text-align: center;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    background: var(--page);
+    /* Always present, so centred content does not shift between short and long pages */
+    overflow-y: scroll;
+    /* Keeps focused controls, and their outline, clear of the sticky header */
+    scroll-padding-top: var(--scroll-clear-top);
   }
-  a:hover {
-    color: #747bff;
+
+  @media (pointer: coarse) {
+    html:has(dialog[open]) {
+      overflow: hidden;
+    }
   }
+
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--page);
+    color: var(--ink);
+    font-size: 1.0625rem;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Leaving for a new page (see src/utils/reload.ts). Only visible if that takes a moment. */
+  #app[inert] {
+    opacity: 0.6;
+    transition: opacity 200ms ease 200ms;
+  }
+
+  h1,
+  h2 {
+    font-weight: 600;
+    line-height: 1.2;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  h1 {
+    font-size: 1.75rem;
+    letter-spacing: -0.01em;
+  }
+
+  h2 {
+    font-size: 1.1875rem;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+  }
+
   button {
-    background-color: #f9f9f9;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  @media (min-width: 768px) {
+    :root {
+      --gutter: 32px;
+      --header-height: 68px;
+    }
+
+    h1 {
+      font-size: 2.25rem;
+    }
+  }
+}
+
+@layer components {
+  /* Layout: the header, page content and mobile action bar share one horizontal inset. */
+  .shell {
+    width: 100%;
+    max-width: calc(1040px + var(--gutter) * 2);
+    margin-inline: auto;
+    padding-left: max(var(--gutter), env(safe-area-inset-left));
+    padding-right: max(var(--gutter), env(safe-area-inset-right));
+  }
+
+  .page {
+    @apply shell;
+    padding-top: 20px;
+    padding-bottom: calc(40px + env(safe-area-inset-bottom));
+  }
+
+  .page-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 20px;
+  }
+
+  /* The page's main action: pinned within thumb reach on phones, beside the title on desktop. */
+  .action-bar .btn {
+    width: 100%;
+  }
+
+  @media (max-width: 767.98px) {
+    /* The same for the fixed bar below */
+    html:has(.action-bar) {
+      scroll-padding-bottom: calc(var(--action-bar-height) + env(safe-area-inset-bottom) + 12px);
+    }
+
+    .page:has(.action-bar) {
+      padding-bottom: calc(112px + env(safe-area-inset-bottom));
+    }
+
+    .action-bar {
+      position: fixed;
+      z-index: 20;
+      inset: auto 0 0;
+      min-height: calc(var(--action-bar-height) + env(safe-area-inset-bottom));
+      padding: 12px max(var(--gutter), env(safe-area-inset-right))
+        calc(12px + env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
+      background: var(--page);
+      border-top: 1px solid var(--line);
+    }
+  }
+
+  @media (min-width: 768px) {
+    .page {
+      padding-top: 40px;
+      padding-bottom: 64px;
+    }
+
+    .page-head {
+      margin-bottom: 32px;
+    }
+
+    .action-bar {
+      flex-shrink: 0;
+    }
+  }
+
+  /* Summary beside the list on wide screens, above it on phones. */
+  .split {
+    display: grid;
+    gap: 28px;
+  }
+
+  @media (min-width: 960px) {
+    .split {
+      grid-template-columns: 320px minmax(0, 1fr);
+      gap: 40px;
+      align-items: start;
+    }
+
+    .split-side {
+      position: sticky;
+      top: calc(var(--header-height) + 24px);
+    }
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-surface);
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 10px 20px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    transition: transform 140ms var(--ease-out), background-color 140ms ease;
+  }
+
+  .btn:active:not(:disabled),
+  .icon-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+  }
+
+  .btn-primary {
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+
+  .btn-secondary {
+    background: var(--surface);
+    border-color: var(--field-line);
+    color: var(--ink);
+  }
+
+  .btn-danger {
+    background: var(--danger);
+    color: var(--on-danger);
+  }
+
+  .btn-quiet {
+    padding-inline: 12px;
+    color: var(--ink);
+  }
+
+  .btn-quiet-danger {
+    padding-inline: 12px;
+    color: var(--danger);
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-control);
+    color: var(--muted);
+    transition: transform 140ms var(--ease-out), background-color 140ms ease, color 140ms ease;
+  }
+
+  .btn-quiet:active,
+  .btn-quiet-danger:active,
+  .icon-btn:active {
+    background: var(--press);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--primary) 86%, var(--page));
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--danger) 88%, var(--ink));
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--surface) 94%, var(--ink));
+    }
+
+    .btn-quiet:hover,
+    .btn-quiet-danger:hover,
+    .icon-btn:hover {
+      background: var(--hover);
+    }
+
+    .icon-btn:hover {
+      color: var(--ink);
+    }
+  }
+
+  /* A total: the label, then a count and the value on one line where they fit */
+  .total {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  .total dt {
+    margin-right: auto;
+  }
+
+  /* Forms. Inputs stay at 16px or more, otherwise iOS zooms the page on focus. */
+  .field {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .field-label {
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+
+  .input {
+    width: 100%;
+    min-width: 0;
+    height: 48px;
+    padding: 0 14px;
+    background: var(--surface);
+    border: 1px solid var(--field-line);
+    border-radius: var(--radius-control);
+    color: var(--ink);
+    font-size: 1.0625rem;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  .input:focus {
+    outline: 2px solid var(--ink);
+    outline-offset: -1px;
+  }
+
+  .input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+
+  .field-error {
+    color: var(--danger);
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+
+  /* Messages */
+  .notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    padding: 16px 20px;
+    background: var(--danger-tint);
+    border-radius: var(--radius-surface);
+  }
+
+  .skeleton {
+    background: var(--line);
+    border-radius: var(--radius-control);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+
+  .spinner {
+    display: inline-block;
+    width: 1.125em;
+    height: 1.125em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  /* The alarm panel */
+  .board {
+    padding: 20px;
+    background: var(--board);
+    border: 1px solid var(--board-line);
+    border-radius: var(--radius-surface);
+    color: var(--board-text);
+  }
+
+  .board-time {
+    color: var(--board-time);
+    font-size: 3.25rem;
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+
+  /*
+   * Timeline rows: time, rail, text, then actions. The rail is drawn per row so that it stays
+   * attached while a row is dragged.
+   */
+  .timeline {
+    padding: 8px;
+  }
+
+  .step {
+    display: flex;
+    align-items: flex-start;
+    border-radius: var(--radius-control);
+    background: var(--surface);
+  }
+
+  .step-main {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 18px minmax(0, 1fr);
+    column-gap: 12px;
+    min-width: 0;
+    min-height: 64px;
+    padding-inline: 8px;
+    border-radius: var(--radius-control);
+    text-align: left;
+    transition: background-color 140ms ease;
+  }
+
+  .step-main.has-time {
+    grid-template-columns: 4.5rem 18px minmax(0, 1fr);
+  }
+
+  /* 24-hour times are narrower */
+  :lang(fr) .step-main.has-time {
+    grid-template-columns: 3.75rem 18px minmax(0, 1fr);
+  }
+
+  .step-time,
+  .step-text {
+    padding-block: 9px 11px;
+  }
+
+  .step-time {
+    text-align: right;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .step-text {
+    overflow-wrap: anywhere;
+    font-weight: 500;
+  }
+
+  .step-note {
+    display: block;
+    color: var(--muted);
+    font-size: 0.9375rem;
+    font-weight: 400;
+  }
+
+  .step-rail {
+    position: relative;
+  }
+
+  .step-rail::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto;
+    left: 8px;
+    width: 2px;
+    background: var(--field-line);
+    opacity: 0.55;
+  }
+
+  .step-rail::after {
+    content: '';
+    position: absolute;
+    top: 15px;
+    left: 3px;
+    width: 12px;
+    height: 12px;
+    background: var(--surface);
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+  }
+
+  .step.is-first .step-rail::before {
+    top: 20px;
+  }
+
+  .step.is-last .step-rail::before {
+    bottom: auto;
+    height: 20px;
+  }
+
+  .step.is-end .step-rail::after {
+    background: var(--signal);
+    border-radius: 3px;
+  }
+
+  .step-actions {
+    display: flex;
+  }
+
+  button.step-main:active {
+    background: var(--press);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    button.step-main:hover {
+      background: var(--hover);
+    }
+  }
+
+  @media (min-width: 768px) {
+    .timeline {
+      padding: 12px;
+    }
+
+    .step-main {
+      column-gap: 16px;
+    }
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+
+  .btn:active:not(:disabled),
+  .icon-btn:active:not(:disabled) {
+    transform: none;
+  }
+
+  .skeleton {
+    animation: none;
+  }
+
+  .spinner {
+    animation-duration: 1.6s;
   }
 }

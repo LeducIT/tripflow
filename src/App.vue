@@ -1,49 +1,77 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import AppLayout from './components/layout/AppLayout.vue'
+import { computed, ref, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import AppHeader from './components/layout/AppHeader.vue'
+import UnsavedNotice from './components/UnsavedNotice.vue'
+import { recoverPage, useAppUpdate } from './composables/useAppUpdate'
+import { failedPage } from './router'
 import { useAuth } from './stores/auth'
+import { useTheme } from './stores/theme'
+import { openAsNewPage } from './utils/reload'
 
-// Theme initialization is now handled by the AppHeader component
-onMounted(() => {
-  // Set initial theme from localStorage or default to light
-  const theme = localStorage.getItem('theme') || 'light'
-  document.documentElement.setAttribute('data-theme', theme)
-  // Initialize auth on app mount
-  auth.initializeAuth()
+const { t, locale } = useI18n()
+const route = useRoute()
+const { user, loading } = useAuth()
+
+// Applies the saved theme
+useTheme()
+
+useAppUpdate()
+
+// Until the first page has opened, RouterView renders nothing. After signing out, it keeps the old
+// page until the login page has loaded, and that page must not be shown.
+const hasPage = computed(() => route.matched.length > 0 && (!!user.value || !route.meta.requiresAuth))
+
+const isRetrying = ref(false)
+const retry = async () => {
+  const page = failedPage.value
+  if (!page) return
+
+  isRetrying.value = true
+  // Before the first page, the URL is still the one that was asked for, with any sign-in tokens
+  await recoverPage(page, () => openAsNewPage(route.matched.length ? page.fullPath : undefined))
+  isRetrying.value = false
+}
+
+// A new key opens the current view again, with the data on the server
+const viewKey = ref(0)
+
+// Keep the page language in step, for screen readers and hyphenation
+watchEffect(() => {
+  document.documentElement.lang = locale.value
 })
-
-const auth = useAuth()
-const { user, loading } = auth
 </script>
 
 <template>
-  <div class="flex flex-col min-h-screen overflow-hidden">
-    <!-- Fixed header at the top - only shown when authenticated -->
-    <div v-if="user" class="fixed top-0 left-0 right-0 z-50">
-      <AppHeader />
-    </div>
-    
-    <!-- Main content area with padding to account for the fixed header (when present) -->
-    <div class="flex-1 overflow-auto" :class="{ 'pt-[60px]': user }">
-      <!-- Auth check wrapper -->
-      <template v-if="!loading">
-        <template v-if="user">
-          <RouterView />
-        </template>
-        <template v-else>
-          <RouterView />
-        </template>
-      </template>
-      <template v-else>
-        <div class="flex items-center justify-center min-h-screen">
-          <div class="loading loading-spinner loading-lg"></div>
-        </div>
-      </template>
+  <AppHeader v-if="user" />
+  <UnsavedNotice v-if="user" @discarded="viewKey++" />
+
+  <div v-if="failedPage" class="load-failed shell">
+    <div class="notice" role="alert">
+      <p class="font-medium">{{ t('errors.loadPage') }}</p>
+      <button type="button" class="btn btn-secondary" :disabled="isRetrying" @click="retry">
+        {{ t('common.retry') }}
+      </button>
     </div>
   </div>
+
+  <div v-if="loading || (!hasPage && !failedPage)" class="grid place-items-center min-h-[80dvh]" role="status">
+    <span class="text-2xl spinner text-muted" aria-hidden="true"></span>
+    <span class="sr-only">{{ t('common.loading') }}</span>
+  </div>
+  <main v-else-if="hasPage">
+    <RouterView :key="viewKey" />
+  </main>
 </template>
 
-<style>
-/* Global styles */
+<style scoped>
+.load-failed {
+  padding-top: 20px;
+}
+
+/* Without the header above it */
+.load-failed:first-child {
+  padding-top: calc(20px + env(safe-area-inset-top));
+}
 </style>

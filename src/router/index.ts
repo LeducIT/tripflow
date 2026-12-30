@@ -1,18 +1,23 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { shallowRef } from 'vue'
+import {
+  createRouter,
+  createWebHistory,
+  isNavigationFailure,
+  NavigationFailureType,
+  type RouteLocationNormalized
+} from 'vue-router'
+import { loadUser } from '../stores/auth'
 import supabase from '../supabase'
-
-// Route components will be imported later as needed
 
 const routes = [
   {
     path: '/',
-    redirect: '/login'
+    redirect: '/trips'
   },
   {
     path: '/login',
     name: 'Login',
-    component: () => import('../views/LoginView.vue'),
-    meta: { requiresAuth: false }
+    component: () => import('../views/LoginView.vue')
   },
   {
     path: '/trips',
@@ -43,25 +48,61 @@ const router = createRouter({
   routes
 })
 
-// Auth guard
-router.beforeEach(async (to, from, next) => {
-  // Check if the route requires authentication
-  const requiresAuth = to.matched.some(record => record.meta.requiresAuth)
+/** The page that could not be opened, until another one opens. App.vue offers to try again. */
+export const failedPage = shallowRef<RouteLocationNormalized | null>(null)
 
-  // Get current session directly from Supabase
-  const { data: { session } } = await supabase.auth.getSession()
-  const isAuthenticated = !!session
+let latest: RouteLocationNormalized | undefined
 
-  if (requiresAuth && !isAuthenticated) {
-    // Redirect to login if route requires auth and user is not authenticated
-    next({ name: 'Login' })
-  } else if (to.path === '/login' && isAuthenticated) {
-    // Redirect to trips if user is authenticated and trying to access login page
-    next({ name: 'Trips' })
-  } else {
-    // Continue as normal
-    next()
+/** False once anything else was asked for, even if that is still loading */
+export const isLatest = (page: RouteLocationNormalized) => page === latest
+
+// Supabase has read these by now. Left in the URL, they would be read again on a reload, and an
+// expired token or an old error signs the user out.
+const CALLBACK_QUERY = ['code', 'error', 'error_code', 'error_description']
+const CALLBACK_HASH = /[#&](access_token|error|error_code|error_description)=/
+
+function withoutCallback({ path, query, hash }: RouteLocationNormalized) {
+  const isHash = CALLBACK_HASH.test(hash)
+  if (!isHash && !CALLBACK_QUERY.some((key) => key in query)) return null
+
+  return {
+    path,
+    query: Object.fromEntries(Object.entries(query).filter(([key]) => !CALLBACK_QUERY.includes(key))),
+    hash: isHash ? '' : hash,
+    replace: true
   }
+}
+
+// Redirects replace the history entry, so that Back does not return to a page that redirects again
+router.beforeEach(async (to) => {
+  latest = to
+  const user = await loadUser()
+
+  if (to.meta.requiresAuth && !user) return { name: 'Login', replace: true }
+  if (to.name === 'Login' && user) return { name: 'Trips', replace: true }
+  return withoutCallback(to) ?? true
 })
 
-export default router 
+router.onError((_error, to) => {
+  if (isLatest(to)) failedPage.value = to
+})
+router.afterEach((to, _from, failure) => {
+  // Asking for the page that is already open means staying there
+  if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) return
+  latest = to
+  failedPage.value = null
+})
+
+supabase.auth.onAuthStateChange((event, session) => {
+  const { name, matched } = router.currentRoute.value
+  let target
+  if (event === 'SIGNED_OUT') target = { name: 'Login' }
+  else if (session && name === 'Login') target = { name: 'Trips' }
+  // The session arrived after the first page had given up waiting for it
+  else if (session && !matched.length && failedPage.value) target = failedPage.value.fullPath
+
+  // A failure is reported through `failedPage`
+  if (target) router.replace(target).catch(() => {})
+})
+
+export default router

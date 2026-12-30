@@ -1,24 +1,18 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
+import { computed } from 'vue'
 import { useLanguage } from '../../stores/language'
 
-const { t } = useI18n()
 const { locale, toggleLanguage } = useLanguage()
 
-// Computed title for tooltip
-const getTitle = () => {
-  return locale.value === 'en' ? 'Changer en français' : 'Switch to English'
-}
+// Written in the language it switches to
+const target = computed(() =>
+  locale.value === 'en' ? { code: 'fr', label: 'Changer en français' } : { code: 'en', label: 'Switch to English' }
+)
 </script>
 
 <template>
-  <div class="btn btn-ghost btn-circle flex items-center justify-center" @click="toggleLanguage"
-    :title="getTitle()">
-    <span class="text-lg">
-      <!-- Show French flag when in English mode -->
-      <span v-if="locale === 'en'">🇫🇷</span>
-      <!-- Show UK flag when in French mode -->
-      <span v-else>🇬🇧</span>
-    </span>
-  </div>
+  <button type="button" class="text-[0.9375rem] font-semibold uppercase icon-btn" :lang="target.code"
+    :aria-label="target.label" :title="target.label" @click="toggleLanguage">
+    {{ target.code }}
+  </button>
 </template>
