@@ -16,7 +16,9 @@
     "error": "Error",
     "success": "Success",
     "close": "Close",
-    "optional": "Optional"
+    "optional": "Optional",
+    "retry": "Try again",
+    "menu": "Account menu"
   },
   "settings": {
     "title": "Settings",
@@ -32,7 +34,10 @@
     "signIn": "Sign in",
     "signInWithGoogle": "Sign in with Google",
     "signOut": "Sign out",
-    "pleaseSignIn": "Please sign in to continue"
+    "pleaseSignIn": "Please sign in to continue",
+    "headline": "Know when to set your alarm",
+    "intro": "Start from your departure and add each step before it. TripFlow works out the times.",
+    "signInError": "Sign-in did not start. Please try again."
   },
   "trips": {
     "myTrips": "My Trips",
@@ -47,7 +52,8 @@
     "pastTrips": "Past Trips",
     "showPastTrips": "Show Past Trips",
     "hidePastTrips": "Hide Past Trips",
-    "tripNotFound": "Trip not found or you do not have permission to view it."
+    "tripNotFound": "Trip not found or you do not have permission to view it.",
+    "renameTrip": "Rename trip"
   },
   "tripDetail": {
     "tripDetails": "Trip Details",
@@ -88,7 +94,11 @@
     "endTime": "End Time",
     "leaveEmptyForDefault": "Leave empty to use default name",
     "mobileDragInstructions": "Hold and drag the ☰ icon to reorder events",
-    "defaultEndEvent": "Flight departure"
+    "defaultEndEvent": "Flight departure",
+    "timelineHint": "Select an event to edit it. Drag the handle to reorder.",
+    "moveEvent": "Reorder {name}. Press the up or down arrow key to move it.",
+    "hours": "Hours",
+    "minutes": "Minutes"
   },
   "validation": {
     "titleRequired": "Trip title is required",
@@ -121,5 +131,11 @@
     "eventAdded": "Event added successfully",
     "eventUpdated": "Event updated successfully",
     "eventDeleted": "Event deleted successfully"
+  },
+  "example": {
+    "label": "Example",
+    "getReady": "Get ready",
+    "travel": "Drive to the airport",
+    "security": "Bag drop and security"
   }
 }

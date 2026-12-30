@@ -1,4 +1,4 @@
-import { format } from 'date-fns'
+import { format, formatDistanceToNowStrict } from 'date-fns'
 import type { Locale } from 'date-fns'
 import { enUS, fr } from 'date-fns/locale'
 
@@ -28,27 +28,28 @@ export function formatDate(dateStr: string, formatStr = 'PPP', locale = 'en'): s
 }
 
 /**
- * Format a relative date (e.g. "2 days ago") according to the current locale
+ * Format a day compactly (e.g. "Fri, Mar 12" or "ven. 12 mars"), adding the year when it is not this year
  * @param dateStr - ISO date string
  * @param locale - locale code (e.g. 'en', 'fr')
- * @returns Formatted relative date string
+ * @returns Formatted day string
  */
-export function getDateClass(dateStr: string): string {
-  try {
-    const now = new Date()
-    const date = new Date(dateStr)
+export function formatDay(dateStr: string, locale = 'en'): string {
+  const isThisYear = new Date(dateStr).getFullYear() === new Date().getFullYear()
+  if (locale === 'fr') return formatDate(dateStr, isThisYear ? 'EEE d MMM' : 'EEE d MMM yyyy', locale)
+  return formatDate(dateStr, isThisYear ? 'EEE, MMM d' : 'EEE, MMM d, yyyy', locale)
+}
 
-    // Past date
-    if (date < now) {
-      return 'text-base-content/70'
-    }
-
-    // Future date
-    return 'text-primary'
-  } catch (error) {
-    console.error('Error determining date class:', error)
-    return 'text-base-content'
-  }
+/**
+ * Format the distance from now (e.g. "in 4 days" or "dans 4 jours")
+ * @param dateStr - ISO date string
+ * @param locale - locale code (e.g. 'en', 'fr')
+ * @returns Formatted distance string
+ */
+export function formatFromNow(dateStr: string, locale = 'en'): string {
+  return formatDistanceToNowStrict(new Date(dateStr), {
+    addSuffix: true,
+    locale: locales[locale] || enUS
+  })
 }
 
 /**
