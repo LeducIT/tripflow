@@ -17,7 +17,7 @@ TripFlow is a lightweight web application for planning a trip backwards from a t
 ## Tech Stack
 
 - **Frontend:** Vue 3, TypeScript, Vite
-- **Styling:** Tailwind CSS, DaisyUI 5
+- **Styling:** Tailwind CSS, with design tokens in `src/style.css`
 - **Routing, i18n & UI:** Vue Router, Vue I18n, vuedraggable, date-fns
 - **Backend & Auth:** Supabase (PostgreSQL, Row Level Security, Google OAuth)
 

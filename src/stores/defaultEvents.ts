@@ -315,7 +315,11 @@ export function useDefaultEvents() {
 
   // Add default events to a new trip
   async function addDefaultEventsToTrip(tripId: string) {
-    if (!user.value || defaultEvents.value.length === 0) return false
+    if (!user.value) return false
+
+    // They are only loaded once Settings has been opened, so fetch them if that has not happened yet
+    if (defaultEvents.value.length === 0) await fetchDefaultEvents()
+    if (defaultEvents.value.length === 0) return false
 
     try {
       // Map default events to trip events - use sortedDefaultEvents to respect order

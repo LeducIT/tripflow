@@ -8,6 +8,10 @@ export function useTheme() {
   // Update the HTML element's data-theme attribute
   const applyTheme = () => {
     document.documentElement.setAttribute('data-theme', theme.value)
+    // Match the browser's own bars to the page background
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme.value === 'dark' ? '#111415' : '#f4f5f3')
   }
 
   // Initialize theme on load
