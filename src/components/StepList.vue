@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import draggable from 'vuedraggable'
 import AppIcon from './AppIcon.vue'
 import { useFormat } from '../composables/useFormat'
+import { calculateEndTime } from '../utils/time'
 
 export interface Step {
   id: string
@@ -55,12 +56,25 @@ const flushKeyboardMove = () => {
 }
 onBeforeUnmount(flushKeyboardMove)
 
+// Moving a step changes neither the total nor the end, so the list still starts at the same time and
+// each step starts when the one before it ends
+const retime = (steps: Step[], firstStart?: string) => {
+  let next = firstStart
+  return steps.map((step) => {
+    const start_time = next
+    next = next && calculateEndTime(next, step.duration)
+    return { ...step, start_time }
+  })
+}
+
 const move = async (index: number, offset: number) => {
   const target = index + offset
   if (target < 0 || target >= localSteps.value.length) return
 
-  const [step] = localSteps.value.splice(index, 1)
-  localSteps.value.splice(target, 0, step)
+  const reordered = [...localSteps.value]
+  const [step] = reordered.splice(index, 1)
+  reordered.splice(target, 0, step)
+  localSteps.value = retime(reordered, localSteps.value[0].start_time)
 
   // Moving the row in the page drops focus, so give it back to the same handle
   await nextTick()

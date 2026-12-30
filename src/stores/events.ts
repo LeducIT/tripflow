@@ -14,6 +14,9 @@ const saving = ref(false)
 const error = ref<Error | null>(null)
 const saveStatus = ref<'saved' | 'saving' | 'error' | null>(null)
 
+// The latest order_index chosen for each event, shared by every reorder that is still saving
+const latestOrder: Record<string, number> = {}
+
 // Events store
 export function useEvents() {
   const { user } = useAuth()
@@ -370,6 +373,7 @@ export function useEvents() {
         acc[id] = index + 1
         return acc
       }, {} as Record<string, number>)
+      Object.assign(latestOrder, orderIndices)
 
       // Update local state first
       events.value = events.value.map(event => {
@@ -382,19 +386,18 @@ export function useEvents() {
         return event
       })
 
-      // Update each event's order_index in the database
-      for (const id of orderedIds) {
-        const orderIndex = orderIndices[id]
-        if (orderIndex !== undefined) {
-          await supabase
-            .from('events')
-            .update({ order_index: orderIndex })
-            .eq('id', id)
-        }
-      }
+      // Times follow from the order, so update them now. Waiting for the writes below would show the
+      // new first event with its old time, which is the wrong alarm.
+      recalculateEventTimes()
 
-      // Recalculate event times after reordering
-      await recalculateEventTimes()
+      // Update each event's order_index in the database. If the events are moved again meanwhile,
+      // write the newer position, so that this save cannot overwrite it with an old one.
+      for (const id of orderedIds) {
+        await supabase
+          .from('events')
+          .update({ order_index: latestOrder[id] })
+          .eq('id', id)
+      }
 
       // Set save status to saved
       saveStatus.value = 'saved'

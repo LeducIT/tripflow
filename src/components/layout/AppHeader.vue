@@ -111,6 +111,12 @@ const handleSignOut = async () => {
   border-bottom: 1px solid var(--line);
 }
 
+/* The header is always in view but sits inside the page's scroll padding. Cancel that for its own
+   controls, otherwise focusing one scrolls the page to the top. */
+.header :is(a, button) {
+  scroll-margin-block: calc(-1 * var(--scroll-clear-top)) var(--scroll-clear-top);
+}
+
 .back {
   min-height: 44px;
   padding-inline: 4px 12px;
