@@ -1,0 +1,225 @@
+import { callbackHash, expect, mockSupabase, pages, signIn, test } from './app'
+
+// Service workers have their own tests below. Playwright cannot intercept requests around them.
+test.use({ serviceWorkers: 'block' })
+
+const path = (url: string) => url.replace(/^https?:\/\/[^/]+/, '')
+
+test.describe('signed in', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockSupabase(page)
+    await signIn(page)
+  })
+
+  for (const [from, view, to = from] of [
+    ['/', 'trips', '/trips'],
+    ['/index.html', 'trips', '/trips'],
+    ['/?utm=1#top', 'trips', '/trips?utm=1#top'],
+    ['/login', 'trips', '/trips'],
+    ['/login/', 'trips', '/trips'],
+    ['/LOGIN', 'trips', '/trips'],
+    ['/trips', 'trips'],
+    ['/trips/', 'trips'],
+    ['/trip/trip-1', 'trip'],
+    ['/trip/trip-1/', 'trip'],
+    ['/trip/', 'trips', '/trips'],
+    ['/settings', 'settings'],
+    ['/unknown/page', 'trips', '/trips']
+  ] as const) {
+    test(`${from} opens ${view}`, async ({ page }) => {
+      await page.goto(from)
+      await expect(pages(page)[view]).toBeVisible()
+      expect(path(page.url())).toBe(to)
+
+      await page.reload()
+      await expect(pages(page)[view]).toBeVisible()
+      expect(path(page.url())).toBe(to)
+    })
+  }
+
+  test('back and forward', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('link', { name: /Lisbon/ }).click()
+    await expect(pages(page).trip).toBeVisible()
+    await page.goBack()
+    await expect(pages(page).trips).toBeVisible()
+    await page.goForward()
+    await expect(pages(page).trip).toBeVisible()
+  })
+
+  test('signing out opens the login page, and Back does not reopen a page', async ({ page }) => {
+    await page.goto('/')
+    await pages(page).menu.click()
+    await page.getByRole('link', { name: 'Settings' }).click()
+    await expect(pages(page).settings).toBeVisible()
+    await pages(page).menu.click()
+    await page.getByRole('button', { name: 'Sign out' }).click()
+    await expect(pages(page).login).toBeVisible()
+    expect(path(page.url())).toBe('/login')
+
+    await page.goBack()
+    await expect(pages(page).login).toBeVisible()
+    await expect.poll(() => path(page.url())).toBe('/login')
+    await expect(pages(page).menu).toHaveCount(0)
+  })
+})
+
+test.describe('signed out', () => {
+  test.beforeEach(({ page }) => mockSupabase(page).then(() => {}))
+
+  for (const from of ['/', '/index.html', '/?utm=1#top', '/login', '/trips', '/trips/', '/trip/trip-1', '/settings', '/unknown']) {
+    test(`${from} opens the login page`, async ({ page }) => {
+      await page.goto(from)
+      await expect(pages(page).login).toBeVisible()
+      expect(path(page.url())).toBe('/login')
+      await expect(page.getByRole('alert')).toHaveCount(0)
+    })
+  }
+})
+
+test.describe('sign-in callback', () => {
+  for (const from of ['/trips', '/']) {
+    test(`tokens on ${from} sign in and leave the URL`, async ({ page }) => {
+      const answers = await mockSupabase(page)
+      await page.goto(from + callbackHash())
+      await expect(pages(page).trips).toBeVisible()
+      expect(path(page.url())).toBe('/trips')
+
+      // Read again, the token would now be refused, and that signs the user out
+      answers.user = 'rejected'
+      await page.reload()
+      await expect(pages(page).trips).toBeVisible()
+    })
+  }
+
+  test('a refused token opens the login page with a message', async ({ page }) => {
+    await mockSupabase(page, { user: 'rejected' })
+    await page.goto(`/trips${callbackHash()}`)
+    await expect(pages(page).login).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveText('Sign-in failed. Please try again.')
+    expect(path(page.url())).toBe('/login')
+  })
+
+  for (const from of ['/trips', '/', '/login']) {
+    test(`an error on ${from} opens the login page with a message`, async ({ page }) => {
+      await mockSupabase(page)
+      const error = 'error=access_denied&error_description=Denied'
+      await page.goto(`${from}?${error}#${error}`)
+      await expect(pages(page).login).toBeVisible()
+      await expect(page.getByRole('alert')).toHaveText('Sign-in failed. Please try again.')
+      await expect.poll(() => path(page.url())).toBe('/login')
+    })
+  }
+
+  test('a leftover ?code= is removed', async ({ page }) => {
+    await mockSupabase(page)
+    await signIn(page)
+    await page.goto('/?code=abc')
+    await expect(pages(page).trips).toBeVisible()
+    expect(path(page.url())).toBe('/trips')
+  })
+})
+
+test.describe('expired session', () => {
+  test('is refreshed', async ({ page }) => {
+    await mockSupabase(page)
+    await signIn(page, { expired: true })
+    await page.goto('/')
+    await expect(pages(page).trips).toBeVisible()
+  })
+
+  test('opens the login page if the refresh is refused', async ({ page }) => {
+    await mockSupabase(page, { token: 'rejected' })
+    await signIn(page, { expired: true })
+    await page.goto('/')
+    await expect(pages(page).login).toBeVisible()
+    expect(path(page.url())).toBe('/login')
+  })
+
+  test('offers to try again if there is no connection', async ({ page }) => {
+    await page.clock.install()
+    const answers = await mockSupabase(page, { token: 'offline' })
+    await signIn(page, { expired: true })
+    await page.goto('/')
+    await expect(page.getByRole('status')).toBeVisible()
+    await page.clock.runFor(16_000)
+    await expect(pages(page).failed).toBeVisible()
+
+    answers.token = 'ok'
+    await pages(page).retry.click()
+    await expect(pages(page).trips).toBeVisible()
+    expect(path(page.url())).toBe('/trips')
+  })
+
+  test('continues by itself if the connection comes back', async ({ page }) => {
+    await page.clock.install()
+    const answers = await mockSupabase(page, { token: 'offline' })
+    await signIn(page, { expired: true })
+    await page.goto('/')
+    await expect(page.getByRole('status')).toBeVisible()
+    await page.clock.runFor(16_000)
+    await expect(pages(page).failed).toBeVisible()
+
+    answers.token = 'ok'
+    await page.clock.runFor(60_000) // Supabase tries again every 30 seconds
+    await expect(pages(page).trips).toBeVisible()
+    await expect(pages(page).failed).toHaveCount(0)
+  })
+
+  test('keeps the open page if there is no connection', async ({ page }) => {
+    await page.clock.install()
+    await mockSupabase(page, { token: 'offline' })
+    await signIn(page)
+    await page.goto('/')
+    await expect(pages(page).trips).toBeVisible()
+
+    await page.clock.setSystemTime(Date.now() + 2 * 3600_000)
+    await pages(page).menu.click()
+    await page.getByRole('link', { name: 'Settings' }).click()
+    await page.clock.runFor(16_000)
+    await expect(pages(page).failed).toBeVisible()
+    await expect(pages(page).trips).toBeVisible()
+  })
+})
+
+// These do not intercept requests, because that turns the browser's HTTP cache off
+test.describe('missing build file', () => {
+  for (const [name, file] of [
+    ['view', /LoginView.*\.js/],
+    ['main script', /\/index-.*\.js/]
+  ] as const) {
+    test(`${name}: says so, and recovers`, async ({ page, site }) => {
+      site.missing = file
+      await page.goto('/')
+      await expect(pages(page).failed).toBeVisible()
+      await page.reload()
+      await expect(pages(page).failed).toBeVisible()
+
+      // The browser still has the wrong answer in its cache
+      site.missing = null
+      await pages(page).retry.click()
+      await expect(pages(page).login).toBeVisible()
+    })
+  }
+})
+
+test.describe('installed app', () => {
+  test.use({ serviceWorkers: 'allow' })
+  test.skip(({ browserName }) => browserName !== 'chromium', 'Playwright supports service workers in Chromium only')
+
+  test('starts without a connection', async ({ page, context }) => {
+    const manifest = await (await page.request.get('/manifest.webmanifest')).json()
+    expect(manifest).toMatchObject({ start_url: '/', scope: '/' })
+
+    await signIn(page)
+    await page.goto('/')
+    await expect(pages(page).trips).toBeVisible()
+    await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated')
+
+    await context.setOffline(true)
+    for (const [start, view] of [['/', 'trips'], ['/settings', 'settings']] as const) {
+      await page.goto(start)
+      await expect(pages(page)[view]).toBeVisible()
+    }
+  })
+})

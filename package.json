@@ -7,7 +7,8 @@
     "dev": "vite",
     "dev:mock": "vite --mode mock",
     "build": "vue-tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "playwright test"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",
@@ -21,6 +22,8 @@
     "vuedraggable": "^4.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "^22.13.10",
     "@vitejs/plugin-vue": "^5.2.3",
     "@vue/tsconfig": "^0.7.0",
     "autoprefixer": "10.4.18",

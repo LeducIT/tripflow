@@ -1,5 +1,7 @@
 import { useRouter } from 'vue-router'
+import { failedPage } from '../router'
 import { saveEdits } from '../stores/edits'
+import { openAsNewPage, refreshFiles } from '../utils/reload'
 
 const RETRIED_KEY = 'tripflow-update-retry'
 const QUIET_MS = 10_000
@@ -57,7 +59,8 @@ export function useAppUpdate() {
   })
 
   // An outdated page that opens a view it has not loaded yet asks for a file that no longer exists.
-  // Load that view as a new page instead, once per view so that this can never loop.
+  // Load that view as a new page instead, once per view so that this can never loop. After that,
+  // App.vue shows that the page failed.
   let chunkError: unknown
   window.addEventListener('vite:preloadError', (event) => (chunkError = event.payload))
   let waitingFor: string | null = null
@@ -65,13 +68,18 @@ export function useAppUpdate() {
     if (err !== chunkError || sessionStorage.getItem(RETRIED_KEY) === to.fullPath) return
 
     waitingFor = to.fullPath
+    failedPage.value = null
     const isSaved = await saveEdits()
+    if (isSaved) await refreshFiles()
     if (waitingFor !== to.fullPath) return // Another view was opened meanwhile
     waitingFor = null
-    if (!isSaved || isEditing()) return
+    if (!isSaved || isEditing()) {
+      failedPage.value = to
+      return
+    }
 
     sessionStorage.setItem(RETRIED_KEY, to.fullPath)
-    window.location.assign(to.fullPath)
+    openAsNewPage(to.fullPath)
   })
   router.afterEach((_to, _from, failure) => {
     if (failure) return

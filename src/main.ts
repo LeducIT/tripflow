@@ -15,3 +15,6 @@ createApp(App)
   .use(router)
   .use(i18n)
   .mount('#app')
+
+// It started, so index.html may retry again next time
+sessionStorage.removeItem('tripflow-start-retry')

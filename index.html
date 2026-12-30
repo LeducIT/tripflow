@@ -16,13 +16,56 @@
   <meta name="description" content="Plan a trip backwards from its departure time and know exactly when to set your alarm." />
   <title>TripFlow</title>
   <script>
+    // Until the app has started, nothing else can report a failure. The usual cause is a build file
+    // that is missing, or that the browser stored wrongly (see src/utils/reload.ts). Download it again
+    // and reload once. If that does not help, say so instead of leaving the page empty.
+    window.addEventListener('error', async function onStartError(event) {
+      const boot = document.getElementById('boot')
+      if (document.getElementById('app') && !boot) return
+      window.removeEventListener('error', onStartError, true)
+
+      const url = event.target.src || event.target.href
+      const refresh = () => url ? fetch(url, { cache: 'reload' }).then((file) => file.blob()).catch(() => {}) : null
+      try {
+        if (!sessionStorage.getItem('tripflow-start-retry')) {
+          await refresh()
+          sessionStorage.setItem('tripflow-start-retry', '1') // Last, because the app may have started meanwhile
+          return window.location.reload()
+        }
+      } catch {} // Storage is blocked
+
+      const show = () => {
+        if (!document.getElementById('boot')) return // The app started after all
+        let language = navigator.language
+        try { language = localStorage.getItem('language') || language } catch {}
+        const isFrench = language.startsWith('fr')
+        const app = document.getElementById('app')
+        app.innerHTML = '<div role="alert" style="padding:80px 20px;text-align:center;font-family:sans-serif"><p></p><button type="button" class="btn btn-secondary" style="margin-top:16px"></button></div>'
+        app.querySelector('p').textContent = isFrench
+          ? 'Impossible de charger TripFlow. Vérifiez votre connexion et réessayez.'
+          : 'TripFlow could not be loaded. Check your connection and try again.'
+        app.querySelector('button').textContent = isFrench ? 'Réessayer' : 'Try again'
+        app.querySelector('button').onclick = async () => {
+          await refresh()
+          window.location.reload()
+        }
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show)
+      else show()
+    }, true)
+
     // Runs before the stylesheet paints, so a saved dark theme never flashes white.
     document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light'
   </script>
 </head>
 
 <body>
-  <div id="app"></div>
+  <div id="app">
+    <!-- Replaced when the app starts -->
+    <div id="boot" class="grid place-items-center min-h-[80dvh]">
+      <span class="text-2xl spinner text-muted" aria-hidden="true"></span>
+    </div>
+  </div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 
