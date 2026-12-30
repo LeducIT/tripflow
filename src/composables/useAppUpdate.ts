@@ -1,8 +1,26 @@
-import { useRouter } from 'vue-router'
+import { useRouter, type RouteLocationNormalized } from 'vue-router'
+import { failedPage, isLatest } from '../router'
 import { saveEdits } from '../stores/edits'
+import { openAsNewPage, refreshFiles } from '../utils/reload'
 
 const RETRIED_KEY = 'tripflow-update-retry'
 const QUIET_MS = 10_000
+
+// Leaving the page loses an open form, a drag, and any edit that is not saved
+const isEditing = () => !!document.querySelector('dialog[open], .is-dragging')
+
+/**
+ * Downloads the build files again, then calls `leave` to open `page` as a new page. Resolves to false
+ * if this page has to stay: an edit is not saved, a form is open, or another page was asked for.
+ */
+export async function recoverPage(page: RouteLocationNormalized, leave: () => void) {
+  await refreshFiles()
+  // The app stays in use during that wait, so all of this comes after it, and nothing may wait
+  // between the last check and leaving.
+  if (!(await saveEdits()) || isEditing() || !isLatest(page)) return false
+  leave()
+  return true
+}
 
 /**
  * Registers the service worker and moves open pages to a new deploy. Call once, from App.vue.
@@ -21,13 +39,9 @@ export function useAppUpdate() {
     window.addEventListener(type, () => (lastInput = Date.now()), { capture: true, passive: true })
   }
 
-  // Leaving the page loses an open form, a drag, and any edit that is not saved. Both ways to a new
-  // version below first save the edits, and stay on the page if that fails.
-  const isEditing = () => !!document.querySelector('dialog[open], .is-dragging')
-
   const reloadIfIdle = async () => {
     const canReload = () => isOutdated && !isEditing() && Date.now() - lastInput >= QUIET_MS
-    if (canReload() && (await saveEdits()) && canReload()) window.location.reload()
+    if (canReload() && (await saveEdits()) && canReload()) openAsNewPage()
   }
 
   // A new worker drops the files of older versions. If this page's own script is gone from the
@@ -57,25 +71,21 @@ export function useAppUpdate() {
   })
 
   // An outdated page that opens a view it has not loaded yet asks for a file that no longer exists.
-  // Load that view as a new page instead, once per view so that this can never loop.
+  // Load that view as a new page instead, once per view so that this can never loop. After that,
+  // App.vue shows that the page failed.
   let chunkError: unknown
   window.addEventListener('vite:preloadError', (event) => (chunkError = event.payload))
-  let waitingFor: string | null = null
   router.onError(async (err, to) => {
-    if (err !== chunkError || sessionStorage.getItem(RETRIED_KEY) === to.fullPath) return
+    if (err !== chunkError || !isLatest(to) || sessionStorage.getItem(RETRIED_KEY) === to.fullPath) return
 
-    waitingFor = to.fullPath
-    const isSaved = await saveEdits()
-    if (waitingFor !== to.fullPath) return // Another view was opened meanwhile
-    waitingFor = null
-    if (!isSaved || isEditing()) return
-
-    sessionStorage.setItem(RETRIED_KEY, to.fullPath)
-    window.location.assign(to.fullPath)
+    failedPage.value = null
+    const hasLeft = await recoverPage(to, () => {
+      sessionStorage.setItem(RETRIED_KEY, to.fullPath)
+      openAsNewPage(to.fullPath)
+    })
+    if (!hasLeft && isLatest(to)) failedPage.value = to
   })
   router.afterEach((_to, _from, failure) => {
-    if (failure) return
-    waitingFor = null
-    sessionStorage.removeItem(RETRIED_KEY)
+    if (!failure) sessionStorage.removeItem(RETRIED_KEY)
   })
 }

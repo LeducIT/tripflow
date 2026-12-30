@@ -116,6 +116,12 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Leaving for a new page (see src/utils/reload.ts). Only visible if that takes a moment. */
+  #app[inert] {
+    opacity: 0.6;
+    transition: opacity 200ms ease 200ms;
+  }
+
   h1,
   h2 {
     font-weight: 600;

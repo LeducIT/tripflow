@@ -38,7 +38,7 @@
     "pleaseSignIn": "Veuillez vous connecter pour continuer",
     "headline": "Sachez à quelle heure mettre votre réveil",
     "intro": "Partez de votre heure de départ et ajoutez chaque étape qui la précède. TripFlow calcule les horaires.",
-    "signInError": "La connexion n'a pas démarré. Veuillez réessayer."
+    "signInError": "La connexion a échoué. Veuillez réessayer."
   },
   "install": {
     "title": "Installer TripFlow",
@@ -119,6 +119,7 @@
   },
   "errors": {
     "title": "Erreur",
+    "loadPage": "Impossible de charger cette page. Vérifiez votre connexion et réessayez.",
     "fetchTrips": "Échec du chargement des trajets. Veuillez réessayer.",
     "fetchTrip": "Échec du chargement des détails du trajet. Veuillez réessayer.",
     "createTrip": "Échec de la création du trajet. Veuillez réessayer.",

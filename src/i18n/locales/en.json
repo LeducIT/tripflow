@@ -38,7 +38,7 @@
     "pleaseSignIn": "Please sign in to continue",
     "headline": "Know when to set your alarm",
     "intro": "Start from your departure and add each step before it. TripFlow works out the times.",
-    "signInError": "Sign-in did not start. Please try again."
+    "signInError": "Sign-in failed. Please try again."
   },
   "install": {
     "title": "Install TripFlow",
@@ -118,6 +118,7 @@
   },
   "errors": {
     "title": "Error",
+    "loadPage": "This page could not be loaded. Check your connection and try again.",
     "fetchTrips": "Failed to load trips. Please try again.",
     "fetchTrip": "Failed to load trip details. Please try again.",
     "createTrip": "Failed to create trip. Please try again.",

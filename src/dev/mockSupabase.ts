@@ -215,6 +215,7 @@ const session = () => (sessionStorage.getItem(SESSION_KEY) ? { user } : null)
 const mockSupabase = {
   from: (table: Table) => new Query(table),
   auth: {
+    initialize: async () => ({ error: null }),
     getSession: async () => ({ data: { session: session() }, error: null }),
     onAuthStateChange: (listener: AuthListener) => {
       listeners.push(listener)

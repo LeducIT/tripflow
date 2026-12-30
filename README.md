@@ -66,6 +66,24 @@ pnpm build
 pnpm preview
 ```
 
+### 4. Run the tests
+
+```bash
+# Once: the browsers that the tests use
+pnpm exec playwright install --with-deps chromium webkit
+
+pnpm test
+```
+
+The tests in `tests/` cover routing and sign-in: redirects, the Google callback, expired sessions, signing out, pages that cannot load, and edits made while the app recovers. They open a production build in Chromium and WebKit (the engine of iPhone browsers), with an invented session and faked Supabase answers. They need no `.env` and never contact a real project. Every test also fails if the page is empty at any moment. Add `--project=webkit` or `-g "expired"` to run a part.
+
+## Routing and sign-in
+
+- `/` and unknown URLs open `/trips`. The guard in `src/router/index.ts` sends signed-out users to `/login`, and signed-in users from `/login` to `/trips`.
+- If a page cannot be opened, because of a missing file or because Supabase does not answer about an expired session within 15 seconds, `App.vue` says so and offers to try again. If the app itself cannot start, the script in `index.html` does the same.
+- To recover, the app first downloads its files again, which can take 5 seconds. It stays in use meanwhile, so it saves every edit after that wait, and does not leave the page if an edit is not saved, a form is open, or another page was asked for.
+- After signing out, the old page is hidden at once, even if the login page is slow or cannot load.
+
 ## Installable app
 
 `vite-plugin-pwa` adds the web app manifest and the service worker (`src/sw.ts`) to production builds. The development server has neither, so test this part with `pnpm build && pnpm preview`.
