@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import AppModal from '../components/AppModal.vue'
+import InstallHint from '../components/InstallHint.vue'
 import TripRow from '../components/TripRow.vue'
 import { useTrips } from '../stores/trips'
 
@@ -146,6 +147,9 @@ const handleCreateTrip = async () => {
         </ul>
       </section>
     </template>
+
+    <!-- Below the list and after it has loaded, so that it never moves the trips -->
+    <InstallHint v-if="hasLoaded && !loadFailed" />
 
     <AppModal v-model="isModalOpen" :title="t('trips.createTrip')" :busy="isSaving">
       <form class="grid gap-5" @submit.prevent="handleCreateTrip">

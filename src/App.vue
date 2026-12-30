@@ -2,6 +2,7 @@
 import { onMounted, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppHeader from './components/layout/AppHeader.vue'
+import { useAppUpdate } from './composables/useAppUpdate'
 import { useAuth } from './stores/auth'
 import { useTheme } from './stores/theme'
 
@@ -10,6 +11,8 @@ const { user, loading, initializeAuth } = useAuth()
 
 // Applies the saved theme
 useTheme()
+
+useAppUpdate()
 
 onMounted(initializeAuth)
 

@@ -58,6 +58,10 @@ router.beforeEach(async (to, from, next) => {
   } else if (to.path === '/login' && isAuthenticated) {
     // Redirect to trips if user is authenticated and trying to access login page
     next({ name: 'Trips' })
+  } else if (to.hash.includes('access_token=')) {
+    // Supabase has read the token by now. Left in the URL, it would be read again on a reload, and
+    // an expired one signs the user out.
+    next({ path: to.path, query: to.query, replace: true })
   } else {
     // Continue as normal
     next()

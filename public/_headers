@@ -1,0 +1,8 @@
+# Revalidate everything, so a new deploy is picked up at once. This includes /assets/*: a missing
+# file there is answered with index.html, which must never be stored under a script's URL.
+/*
+  Cache-Control: no-cache
+
+/sw.js
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
