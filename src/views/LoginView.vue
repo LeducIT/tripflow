@@ -94,6 +94,25 @@ const example = [
   height: var(--header-height);
 }
 
+/* The installed app has no browser bar above the page, so nothing may scroll under the status bar.
+   Keep the bar in view, like the header of the other pages. */
+@media (display-mode: standalone) {
+  .login-bar {
+    position: sticky;
+    z-index: 30;
+    top: 0;
+    height: calc(var(--header-height) + env(safe-area-inset-top));
+    margin: calc(-1 * env(safe-area-inset-top)) calc(-1 * var(--gutter)) 0;
+    padding: env(safe-area-inset-top) var(--gutter) 0;
+    background: var(--page);
+  }
+
+  /* As in AppHeader.vue: focusing these does not scroll the page */
+  .login-bar :deep(button) {
+    scroll-margin-block: calc(-1 * var(--scroll-clear-top)) var(--scroll-clear-top);
+  }
+}
+
 .login-intro {
   margin-top: 4px;
 }

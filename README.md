@@ -92,6 +92,7 @@ The tests in `tests/` cover routing and sign-in: redirects, the Google callback,
 - **Hashed files** in `/assets` are cached. Nothing else is, and requests to other origins, such as Supabase and Google, never go through the service worker.
 - **Updates** are checked when the app starts and when it returns to the foreground. An open page reloads into the new version when nobody is typing or using a dialog (`src/composables/useAppUpdate.ts`). It saves every edit first (`src/stores/edits.ts`), and does not reload while one cannot be saved.
 - **Icons** are generated from `public/favicon.svg`. After changing the logo, run `scripts/generate-icons.sh`.
+- **iOS status bar:** iOS 26 and later blur the top of an installed app unless a fixed element there gives the status bar a colour. `.top-edge` in `index.html` does this for every screen. Keep the `default` status bar style, and keep other narrow fixed elements away from the top centre.
 
 An installed iOS app does not share storage with Safari, so people sign in once more after adding it to the Home Screen.
 

@@ -103,10 +103,34 @@
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
+
+    /* iOS 26 and later blur the top of an installed app, unless a fixed element at the top edge gives
+       WebKit a colour for the status bar. WebKit needs at least 90% of the width, more than 10px of
+       height and a background colour, which it reads from the style. This element therefore paints
+       nothing: its background is clipped to text that it does not have. It is here and not in a
+       component so that every screen has it, including the start indicator and the start error. */
+    .top-edge {
+      display: none;
+    }
+
+    @media (display-mode: standalone) {
+      .top-edge {
+        display: block;
+        position: fixed;
+        z-index: 40;
+        inset: 0 0 auto;
+        height: 12px;
+        background: var(--page, Canvas);
+        -webkit-background-clip: text;
+        background-clip: text;
+        pointer-events: none;
+      }
+    }
   </style>
 </head>
 
 <body>
+  <div class="top-edge" aria-hidden="true"></div>
   <div id="app">
     <!-- Replaced when the app starts -->
     <div id="boot">
